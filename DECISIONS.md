@@ -1,0 +1,50 @@
+# Business Decisions
+
+Each row has a **proposed default** that the app will be built with until the owner confirms or changes it. Fill in "Agreed" and "By / date" during the owner meeting. Anything still marked *Proposed* is shown as a placeholder in Settings and flagged on the admin page.
+
+> **This repository is public.** Keep this file as a template. Write the owner's real commercial answers (discount limits, minimum prices, rates, terms) into the app's Settings or a private document, never here.
+
+| # | Question | Proposed default | Agreed | By / date |
+|---|----------|------------------|--------|-----------|
+| 1 | Which company is this for? Legal name, trading name, address, website | Set once in Settings; no default name is printed | *Proposed* | |
+| 2 | Who signs the proposal? | The salesperson who owns it, with name and title, under the company name | *Proposed* | |
+| 3 | Who approves, and who covers when they are away? | One named manager plus one backup manager | *Proposed* | |
+| 4 | Can someone approve their own proposal? | No. Allowed only if the owner turns on the "self-approval" setting; each self-approval is labelled and logged | *Proposed* | |
+| 5 | Currency | **USD** — confirmed 2026-12-29 | USD | User, 2026-12-29 |
+| 6 | How long is a price valid? | 30 days from the issue date; "Valid until [date]" is printed | *Proposed* | |
+| 7 | Are taxes included? (VAT, sales tax, withholding) | "Prices exclude applicable taxes" unless finance confirms otherwise | *Proposed* | |
+| 8 | Payment terms and deposit | Options: 50% deposit / 50% on delivery; 100% upfront; monthly in advance; milestone-based. Invoices due in 14 days | *Proposed* | |
+| 9 | Maximum discount / minimum price | Prices below the rate card or discounts over 15% show the approver a warning they must acknowledge | *Proposed* | |
+| 10 | Is the proposal a contract? | No. "A formal agreement will follow acceptance of this proposal." | *Proposed* | |
+| 11 | How many revision rounds are included? | Two rounds per deliverable; further changes go through a change request | *Proposed* | |
+| 12 | Standard exclusions and client responsibilities | Approved standard text from the owner (to be supplied); timely access, feedback within 5 business days, one point of contact | *Proposed* | |
+| 13 | What may be sent to Claude? | Only the content the draft needs. Never the client email, internal notes, internal-only files or price amounts | *Proposed* | |
+| 14 | Data protection | Check obligations under the Nigeria Data Protection Act 2023 (if it applies) with a qualified person | *Proposed* | |
+| 15 | How long are files and records kept? | 3 years for sent proposals; 12 months for unsent drafts; deletion on request | *Proposed* | |
+| 16 | Where do client replies go? | Reply-to is the salesperson's email | *Proposed* | |
+| 17 | What if the salesperson leaves? | A manager can reassign their proposals (Stage 3); access is disabled at once | *Proposed* | |
+| 18 | Business timezone | Africa/Lagos | *Proposed* | |
+| 19 | Proposal reference format | `PRO-2026-0001` (year + running number) | *Proposed* | |
+| 20 | Sending domain and from-address | `proposals@<business-domain>`, display name "<Salesperson> at <Company>" | *Proposed* | |
+| 21 | Who is told about failed or unconfirmed sends? | The admin and the proposal owner, by email and on the admin page | *Proposed* | |
+| 22 | Monthly AI spend limit | $25/month in the Anthropic console; in-app daily ceiling $3; 5 regenerations per proposal per day | *Proposed* | |
+| 23 | Business contact and technical contact for failures | To be named | *Proposed* | |
+| 24 | Environments | One environment; an admin test-mode switch limits email to an allow-list until launch | One environment, public repo, free tiers | User, 2026-12-29 |
+
+## Content the owner needs to supply
+
+- [ ] Company profile (one paragraph) and services overview
+- [ ] Standard terms, reviewed by someone qualified
+- [ ] Rate card (services, units, USD prices, minimums)
+- [ ] One or two case studies cleared for client use
+- [ ] One past proposal they liked, with client details removed (design reference)
+- [ ] Logo (SVG or high-resolution PNG) and brand colours
+
+## Baseline (measure before launch)
+
+| Measure | Today |
+|---------|-------|
+| Hours to write one proposal | |
+| Rounds of correction before sending | |
+| Days from call to proposal sent | |
+| Proposals per month | |

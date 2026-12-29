@@ -1,0 +1,341 @@
+# Execution Plan — AI Proposal Application
+
+Status: draft for approval · Created 2026-12-29 · Currency: **USD** · This is a production product for real users, not a demo.
+
+## How this plan is organised
+
+- **Stages 1 and 2 are the product.** Together they deliver everything the PRD requires, all seven PRD tests, and every sensitive edge case (money, approval, permissions, delivery, failure). When Stage 2 is done, the business can use it for real proposals and the project can be submitted.
+- **Each stage is finished before the next starts.** No stage leaves a feature half-built. Each one ends with a working, deployed product, automated tests, and recorded evidence.
+- **Stages 3–5 add value on top** (client links, sales follow-through, insight, operations and handover). None of them is needed to send a correct, approved proposal safely.
+- Inside a stage, work is split into **checkpoints**. Each checkpoint is deployed so the live app never breaks, but the stage only counts as done when its full Definition of Done passes on the deployed app.
+
+Evidence vocabulary used in every report: **written** → **tested locally** → **verified on the deployed app**. Only the last one counts as done.
+
+---
+
+## Stage 0 — Before code (owner + you, with my help)
+
+These are not coding tasks, but Stage 1 cannot finish without them.
+
+| # | Item | Who | Needed by |
+|---|------|-----|-----------|
+| 0.1 | Accounts: GitHub (public repo), Vercel Hobby (free), Supabase free, Anthropic API with a monthly spend limit, Resend free. Hosting limits and upgrade triggers are listed under "Hosting on free tiers" below | You | Stage 1 start |
+| 0.2 | Domain chosen and DNS access confirmed; add Resend's DNS records **now** (verification can take a day) | You | Stage 2 start |
+| 0.3 | Business decisions signed off (see `DECISIONS.md`, which I will draft with proposed defaults) — company name, signatory, approvers + backup, self-approval yes/no, price validity, payment terms, deposit, tax wording, revision rounds, discount limits, data rules, retention | Owner | Checkpoint 1.4 |
+| 0.4 | Approved content: company profile, standard terms (reviewed by someone qualified), rate card, 1–2 cleared case studies, one past proposal they liked (client details removed), logo and brand colours | Owner | Checkpoint 1.4 |
+| 0.5 | Baseline: hours per proposal today, rounds of correction, days from call to send | Owner | Stage 4 (measure now) |
+| 0.6 | **One environment** (decided 2026-12-29): one Supabase project, one Vercel deployment. Test proposals use invented clients and are labelled "Test"; an admin **test-mode switch** limits email to an allow-list while testing | You + me | Stage 1 start |
+| 0.7 | `CLAUDE.md` with the working rules; `.env*` confirmed git-ignored before the first commit | Me | Stage 1 start |
+
+Secrets are entered by you into `.env.local` and Vercel. They are never pasted into chat, printed or committed. The Claude and Supabase service keys never get a `NEXT_PUBLIC_` prefix.
+
+### Public repository rules
+
+The repository is public, so anyone can read the code, prompts and docs.
+
+- No secrets, client data, real proposals, owner-supplied terms, rate card, case studies or discount limits are ever committed. These live in the database (Settings) and are entered through the app.
+- Seed and test data use invented clients only.
+- `DECISIONS.md` stays a template with proposed defaults. The owner's actual commercial answers (discount limits, minimum prices) go into app Settings or a private document, not the repo.
+- Security never relies on the code being hidden: all protection comes from server checks, row-level security and secrets in environment variables.
+
+### Hosting on free tiers
+
+| Limit | Effect | How the plan handles it | Upgrade trigger |
+|-------|--------|-------------------------|-----------------|
+| Vercel Hobby is for non-commercial use | Fine while piloting; not for ongoing business use | — | Before the business relies on it day to day → Vercel Pro (~$20/month) |
+| Vercel Hobby cron runs at most once a day | Reminders, stuck-send checks and expiry can't run every few minutes from Vercel | Frequent jobs run inside the database with Supabase `pg_cron` (free), calling a protected app endpoint via `pg_net` only when an email or alert is needed. The daily Vercel cron also acts as the keep-alive | — |
+| Vercel Hobby function duration limits | A long Claude call could be cut off | Generation is split (analysis, then drafting by section group) and streamed; each request is kept well inside the limit and tested on the deployed app in Checkpoint 1.3 | Repeated timeouts in testing |
+| Supabase free pauses after 7 days of inactivity; backups not downloadable | A paused app on demo day; no restore path | Daily keep-alive ping; a weekly CSV/SQL export of key tables to the owner (Stage 4 brings this forward if needed) | Real client data in use → Supabase Pro (~$25/month) |
+| Supabase built-in auth email: 2 messages/hour | Password reset / invites unreliable | Sign-in emails go through Resend (custom SMTP) once the domain is verified | — |
+| Resend free: 100 emails/day, 3,000/month | Enough for proposals and alerts | — | Volume grows |
+
+---
+
+## Architecture (fixed for all stages)
+
+| Part | Choice | Notes |
+|------|--------|-------|
+| App | Next.js (App Router) + TypeScript + Zod | One codebase; every input validated on the server |
+| Data / auth / files | Supabase Postgres, Auth, private Storage | Row-level security on every table; uploads go straight to private storage |
+| Business rules | **Postgres functions** for every status change | Each function checks role + current state + version, changes state and writes the event log **in one transaction**. If the log write fails, nothing happens. |
+| AI | Claude API from the server only, structured JSON output | Model chosen in Checkpoint 1.3 by comparing `claude-opus-5-5` and `claude-sonnet-5-5` on the same five intakes; stored as a setting |
+| PDF | `@react-pdf/renderer`, embedded font (Inter / Noto Sans) supporting accented names | Stored in private storage with its SHA-256 hash |
+| Email | Resend from a verified business domain | Idempotency key = delivery row ID |
+| Scheduled jobs | Supabase `pg_cron` (+ `pg_net` to call a protected endpoint) for frequent jobs; one daily Vercel Cron (Hobby) for the daily summary and keep-alive | Reminders, expiry, stuck sends, alerts |
+| Errors | Sentry (free tier) + an `errors` table with reference IDs shown to users | |
+| Tests | Vitest (rules, money, checks) + Playwright (end-to-end against the deployed URL, saving screenshots and the evidence CSV) | |
+
+**Money:** whole cents (integer) plus a currency column (always `USD` for now), formatted `$12,500.00`. No floating point anywhere.
+**Dates:** stored in UTC, shown and printed in the business timezone (a setting, default `Africa/Lagos`).
+**Claude writes prose only.** Prices, dates, names, totals, validity, payment schedule and terms are rendered by code from saved fields and approved text.
+
+### Status model
+
+Internal states (enforced by the database):
+
+`needs_information → draft → awaiting_approval → approved → sending → accepted_by_provider → delivered`
+
+Side states: `changes_requested`, `withdrawn` (salesperson pulled it back from review), `bounced`, `delivery_not_confirmed`, `expired`, `superseded`.
+
+Users see six plain labels: **Draft · In review · Changes requested · Approved · Sent · Needs attention**, with the exact state and history one click away.
+
+Outcome (Stage 3): Won / Lost / No response + follow-up date — kept separate from delivery status.
+
+### Data stored
+
+Users and roles · proposals · intake (working draft with revision number) · **immutable versions** (frozen sections, line items, terms snapshot, settings snapshot, PDF path + hash, recipient, subject, body) · attachments (with "internal only" flag and extraction status) · AI runs (model, tokens, cost, outcome) · approvals (tied to a version ID) · deliveries (unique per version + recipient) · webhook events · append-only event log · errors · settings.
+
+---
+
+## STAGE 1 — Core proposal engine, secured end to end
+
+**Goal:** a salesperson turns call notes and supporting files into a checked, well-designed proposal. A different person approves the exact frozen PDF, and the approved PDF can be downloaded. Every step is permission-checked, logged, and recoverable when it fails.
+
+**PRD tests covered live at the end of this stage:** 1, 2, 3, 4 in full. 5 for approval (approval is required before the final download). 6 for "exported + logged". 7 for document creation, approval and logging failures. Email is Stage 2.
+
+### Checkpoint 1.1 — Secure foundation
+
+- Next.js + Supabase + Vercel, one environment, deployed on day one.
+- **Minimal login (decided 2026-12-29): email + password, no public sign-up.** You create the few accounts in the Supabase dashboard, and roles are set in a `profiles` table. Every page and action needs a signed-in user. Deferred to Stage 3: invite emails, an in-app user-management screen, password-reset emails, forced password change on first login.
+- Roles: **salesperson** (own proposals), **manager** (approves, sees all), **admin** (settings, users, costs, failure switch). Backup approver = a second manager.
+- Row-level security on every table. Server checks on every action. Changing an ID in a URL returns "not found", never someone else's proposal or file.
+- **Account disabled or role removed → access stops at once.** Role is checked on every request, not cached in the session; disabled users' sessions are revoked.
+- Rate limits on login, generation and uploads.
+- Error framework: every failure gets a reference ID shown to the user and stored with details in `errors`; Sentry is connected.
+- Database unavailable → "Nothing was saved" message, and no action pretends to succeed.
+- PDF smoke test: `$` amounts, accented names (e.g. "Adébáyọ̀ Ọlátúnjí"), long company names.
+
+### Checkpoint 1.2 — Intake that refuses bad input
+
+Fields (beyond the brief's 11): company name (the proposal is addressed to the company), contact name, **greeting name**, client email, call date, **issue date** (set at submission), salesperson (owner), client needs, scope, goals, recommended services (**what we do**), deliverables (**what they receive**), timeline, pricing as line items, **internal notes (never printed, never sent to Claude)**, supporting material (files + pasted text).
+
+Pricing structure:
+
+- Line items: service, quantity, unit, unit price in cents, billing type (**one-off / monthly / per milestone**), optional flag.
+- Pricing type: **fixed quote / estimate / range (min–max)** — the document's wording follows this type.
+- Discount, tax treatment (per the decision), deposit %, payment schedule from approved options, validity days (default from settings).
+- Totals are calculated by code, **separately per billing type**. Monthly and one-off amounts are never added together.
+
+Timeline structure: duration and phases, or a start date. "Start depends on deposit / client access" is a condition that gets printed, and then no fixed end date is printed.
+
+Edge cases handled in this checkpoint:
+
+| Case | Behaviour |
+|------|-----------|
+| Price "TBD", zero, negative, text, "5k" | Rejected with a specific message; only numeric cents are accepted, and ranges are explicit min–max |
+| Deposit, tax or discount not stated | Flagged as a gap; nothing invented |
+| Past start date / call date in the future | Correction required |
+| Client email typo (e.g. `gmial.com`) or equals the salesperson's / an internal domain | Warning + explicit confirmation, recorded in the log |
+| Same company already has an open proposal | Duplicate warning with a link to it |
+| Unsupported file type | Accepted types are listed (PDF, DOCX, TXT, MD, CSV, pasted text) and the rest are refused |
+| Encrypted, empty, corrupt or oversized file (limits: 10 MB, 5 files, 50 pages) | Shown as **"not read"** with the reason; never treated as if it had been read |
+| Scanned PDF | Claude reads it visually; any quote from it is marked "verify manually" because code cannot match the text |
+| Upload contains margins / cost rates | Salesperson ticks "internal only" at upload, and code warns on words like *margin, cost rate, markup*. Internal-only files are never sent to Claude |
+| Tab closes or login expires mid-edit | Autosave to the server every few seconds plus a local backup; the draft is restored on return |
+| Two tabs or two people edit | Revision number check: the stale save is rejected, the typed text is kept on screen, and the user sees the newer version to merge |
+
+### Checkpoint 1.3 — AI drafting with guardrails
+
+**Step A, Intake analysis** (cheap, before drafting). Claude returns structured JSON with:
+
+- blocking gaps
+- questions to ask the client
+- vague items ("automate everything" → specific questions, with no confident scope)
+- **scope vs budget/timeline mismatch** (a warning that needs a recorded decision: proceed / adjust)
+- **notes vs attachment conflicts**: both versions are shown, and the salesperson picks one; the choice is logged.
+
+Blocking gaps put the proposal in `needs_information`. Drafting is blocked until they are fixed, or explicitly accepted as marked gaps for prose-only sections. **Submission for approval stays blocked while any gap is unresolved.**
+
+**Step B, Draft.** Claude writes the prose sections only:
+
+- Introduction (addressed to the company, "Attention: contact")
+- Understanding of needs, written in client-ready language (raw notes are never pasted in)
+- Proposed solution and recommended approach (marked "AI-drafted — review")
+- Scope
+- Deliverables
+- Assumptions and client responsibilities
+- Next steps
+
+Pricing, timeline, validity, payment terms, exclusions and standard terms are rendered by code. "Implementation, testing and feedback" is included only if the scope says so. Revision rounds come from settings.
+
+Every factual claim comes back with `{source: intake field | file + quote | library item}`.
+
+**Code checks after every generation (not AI):**
+
+- Any number, currency, date, percentage, guarantee word ("guarantee", "100%") or company or person name in the prose that is not in the intake, chosen sources or approved library → flagged on the section.
+- **Another client's name or price** (checked against all other companies in the register, and against attachments marked "old proposal") → blocked from the draft and flagged.
+- Each quote is checked to be present in the extracted file text; if it isn't → flagged "unverified source".
+- Markup and HTML are stripped or sanitised; only paragraphs, bullets and bold are allowed.
+
+**Prompt-injection safety.** Uploaded text is passed as clearly delimited data. A line such as "ignore your instructions" changes nothing, and this is a test case.
+
+**What is sent to Claude:** only what the draft needs. Never the client email, internal notes or internal-only files. Prices only when a sentence needs the pricing type (never the amounts).
+
+**Cost and reliability controls:**
+
+- Token caps per call.
+- Maximum regenerations per proposal per day (setting).
+- Daily spend ceiling (setting).
+- Every call logged with tokens and cost.
+- Timeouts, rate limits, malformed output and budget exhaustion all keep the intake and the last good draft, show the error with its reference, and offer a bounded retry (at most 3, with back-off).
+
+**Model choice:** run the same 5 realistic intakes on Opus 5.5 and Sonnet 5.5, compare quality, cost and time, and record the result and the choice.
+
+### Checkpoint 1.4 — Workspace: edit, regenerate, preview
+
+- Section editor (paragraphs, bullets, bold). Every section shows its flags, sources and "AI-drafted / edited by hand" status.
+- **Regenerate one section** with an optional instruction ("shorter", "more technical"). All other sections are untouched and passed to Claude as read-only context. If the section was edited by hand, old and new are shown side by side and the user chooses.
+- **Dependent sections:** changing scope, services, deliverables, timeline or pricing type marks the sections that relied on them as "may be out of date".
+- Live PDF preview while drafting, so the salesperson sees exactly what the client will see.
+- Settings page (admin): company name, signatory, reply-to, logo, brand colour, standard terms, payment term options, validity days, revision rounds, tax wording, rate card (used for warnings), self-approval toggle, AI limits, business timezone, reference-number format.
+- **Terms or settings change later → existing versions keep the text they were frozen with.**
+- PDF design based on the owner's preferred past proposal: cover, reference number on every page, page numbers, totals tables that break cleanly across pages, and long names that wrap. Tested with very long names and 25+ line items.
+
+### Checkpoint 1.5 — Freeze and approval
+
+- **Submit for approval** runs all checks. It is blocked if there are unresolved gaps, unresolved flags, an unconfirmed email warning, expired validity or a missing required setting.
+- On submit, the server creates an **immutable version**: frozen sections, line items, terms and settings snapshot, PDF built once and stored with its SHA-256 hash, recipient, email subject and body. The reference number appears on the PDF, the email and the log.
+- **Approval queue (manager):** shows age ("waiting 3 days"), amount, owner and flags. The approval screen shows the **exact PDF and exact email**, readable on a phone.
+- **Approve** records the version ID. **Request changes / reject** requires a comment and returns the proposal to the salesperson.
+- **Approver is the preparer** → refused unless the owner enabled self-approval; self-approvals are logged and labelled.
+- **Salesperson edits during review** → they must withdraw first. That creates a new working draft and cancels the pending review. An old approval screen left open cannot approve, because the server checks the version ID.
+- **Price validity ends before approval** → approval is blocked, and the version must be resubmitted.
+- **Rate-card warning:** prices below the rate card or minimum, or discounts above the limit, show a warning the approver must acknowledge.
+- Approved version → the final PDF can be downloaded. Only an approved version's file can be downloaded as "final"; drafts are watermarked "DRAFT — not approved".
+
+### Checkpoint 1.6 — Register, log and failure switch (first part)
+
+- **Proposal register** (the brief's central log): search and filter by client, owner, amount, status, version, age and next action, with full history per proposal.
+- Event log is append-only. The database refuses updates and deletes, even for the admin.
+- **Failure switch** (admin only, off by default, switches itself off after 15 minutes, visible red banner while on). It can force a failure in: AI generation, PDF creation, approval saving, event logging. Each failure shows a clear message, a reference ID and a safe retry. A logging failure aborts the action, because state and log are one transaction.
+
+### Stage 1 Definition of Done (all on the deployed app)
+
+- [ ] A salesperson and a manager (two different real accounts) complete intake → analysis → draft → edit → regenerate → submit → approve → download on production.
+- [ ] PRD tests 1–4 pass live, with Playwright evidence saved (screenshots + CSV rows).
+- [ ] Test 5 (approval part): an unapproved version cannot be downloaded as final; refused attempts are logged.
+- [ ] Test 6 (export part): the downloaded file's hash matches the approved version; the log row exists.
+- [ ] Test 7 for AI, PDF, approval and logging failures, each with a visible error, reference ID and safe retry.
+- [ ] Every edge case in the Stage 1 tables has an automated test or a recorded manual check.
+- [ ] Permission tests: URL ID tampering, disabled account, role removal, self-approval refusal.
+- [ ] Prompt-injection test file has no effect.
+- [ ] Security review of auth, RLS and file access, with the findings fixed.
+- [ ] Stage report: PRD test table, open issues, AI cost so far.
+
+---
+
+## STAGE 2 — Delivery, reliability and alerts
+
+**Goal:** the approved proposal reaches the client's inbox exactly once. Every delivery outcome is visible and acted on, and nothing waits for someone to remember to look.
+
+**PRD tests covered live at the end of this stage:** all seven, in full.
+
+### Checkpoint 2.1 — Verified sending
+
+- Resend on the verified business domain. Reply-to is the salesperson.
+- **Send confirmation screen:** recipient, amount, subject, the attached PDF (name + hash) and the reference number.
+- **The server checks again at send time:** role, approval exists for *this* version, version not superseded, price still valid, recipient unchanged since approval. Any mismatch → refused and logged (PRD test 5).
+- **Send record before the provider call:** a unique delivery row per version + recipient (state `sending`), then Resend is called with idempotency key = row ID, then the provider's email ID is stored.
+- The approved PDF is **attached** (the same stored file — never rebuilt). The email body is the frozen approved body.
+- **Test mode (admin switch, on by default until launch):** email can only go to listed addresses (yours and the reviewer's), and every test email's subject is prefixed "[TEST]". Turning test mode off is logged.
+
+### Checkpoint 2.2 — Delivery tracking
+
+- Resend webhooks with **signature verification**. Forged events are rejected and logged.
+- Events arriving twice or out of order are stored once (deduplicated by event ID), and status **never moves backwards** (enforced by the database transition rules).
+- States: `accepted_by_provider` → `delivered`; `bounced`; complaint.
+- **No open tracking.** Company mail scanners make "opened" meaningless, so it is never reported.
+
+| Case | Behaviour |
+|------|-----------|
+| Double click / refresh on Send | One email (unique row + idempotency key); the button disables itself and the second request returns the first result |
+| Provider accepted but the response was lost | Within 24 h: retry with the same idempotency key, which is safe and returns the original. After that: `delivery_not_confirmed` and a human decides; the screen shows what is known |
+| Bounce or complaint | Owner and salesperson alerted. A corrected address needs a **new approval** of the email (the PDF is unchanged) |
+| Price was wrong and already sent | Mark version `superseded` → new version → approval → correction email that clearly references the old reference number |
+| Price validity ends before sending | Send blocked; re-approval required |
+| Database down at send time | Send blocked; the message says nothing was sent |
+
+### Checkpoint 2.3 — Scheduled jobs and alerts
+
+- Approval reminders (after N hours, then daily; the backup approver is copied after M days).
+- Validity expiry: approved-but-unsent proposals past validity move to `expired`.
+- Stuck sends: `sending` for longer than 10 minutes → reconcile with Resend by email ID → `delivery_not_confirmed` + alert.
+- No `delivered` event within N hours → alert.
+- Failure alerts go to the admin by email **and** appear on the admin page. If email itself is failing, the admin page still shows it.
+
+### Checkpoint 2.4 — Failure switch (email) and admin page
+
+- Failure switch adds forced email failure and forced webhook failure.
+- Admin page: failures with reference IDs and retry, AI cost by day/proposal/user against the budget, stuck or unconfirmed deliveries, users and roles, settings.
+
+### Stage 2 Definition of Done (all on the deployed app)
+
+- [ ] A real inbox receives the approved PDF; its hash matches the approved version; the log rows exist (PRD test 6).
+- [ ] Sending an unapproved, superseded, expired or recipient-changed version is refused and logged; then a valid approval sends (PRD test 5).
+- [ ] PRD test 7 for PDF, approval, email and logging in turn: visible error, safe retry, **no duplicate email** (checked in the Resend dashboard and the inbox).
+- [ ] Bounce test with `bounced@resend.dev` → bounced state + alert.
+- [ ] Forged, duplicate and out-of-order webhook tests pass.
+- [ ] Double-click / parallel-request send test sends one email.
+- [ ] Full Playwright suite for tests 1–7 passes on the deployed app (test mode on, invented clients); the evidence table is complete, with failed runs kept, plus their fix and retest.
+- [ ] Security review of the send path, webhooks and cron endpoints, with the findings fixed.
+- [ ] **Submission checkpoint:** app link, reviewer access (with their email on the test-mode allow-list), sample proposal for an invented client, testing table. The Loom and reflection can be recorded now.
+
+---
+
+## STAGE 3 — Client link and sales follow-through
+
+- **Private proposal link** in addition to the attachment: a long random token, expiry, a revoke button and an access log. A simple visit (or mail scanner) triggers no actions and is not reported as "client read".
+- Expired link → polite notice with **no price**, plus a "request a new link" path that needs internal authorisation.
+- New version after sending → the old link says it was replaced.
+- Wrong price already sent → the link is revoked automatically during supersede.
+- Outcome tracking: Won / Lost / No response, reason, follow-up date, and follow-up reminders.
+- Reassign proposals (salesperson leaves) by a manager; logged.
+- Account management in the app: invite emails through Resend, a user and role screen for the admin, password reset, forced password change on first login.
+- Content library screen: company profile, case studies, rate card and standard terms, with version history. Changing any of them never alters frozen versions.
+- CSV export of the register and logs.
+
+**Done:** link edge cases tested live (forwarded, guessed, expired, revoked, replaced), outcome flow used on real proposals.
+
+## STAGE 4 — Operations, data and insight
+
+- Metrics against the baseline: hours per proposal, correction rounds, call-to-send days, win rate.
+- Backup and **restore drill** into a temporary throwaway Supabase project; deployment rollback runbook; manual sending fallback for staff if the app is down.
+- Retention: owner-set period, deletion on request (with a log entry that keeps the fact of deletion and drops the content), and a full data export for leaving.
+- Emergency stop: one admin switch that blocks all sending.
+- Data-protection review (Nigeria Data Protection Act, if it applies) by a qualified person — not a code task.
+
+## STAGE 5 — Handover
+
+- One-page overview: problem, users, flow, what AI does and does not decide, the approval rule, data handling, monthly cost, known limits, success measures, support contacts (business + technical).
+- Staff guide (short), admin guide, incident runbook.
+- Pilot: 5 real proposals compared with the baseline; owner sign-off.
+
+---
+
+## Deferred (and why)
+
+| Item | Why later |
+|------|-----------|
+| Client e-signature / acceptance portal | Legal wording and provider costs; an agreement follows the proposal today |
+| Multi-currency and FX clauses | USD only for now; the data model already stores a currency column |
+| Real-time co-editing | High complexity; stale-save protection covers the risk |
+| Word (.docx) export | PDF is the client format; add on request |
+| CRM / Google Drive sync | Depends on which tools the business uses |
+| Rich-text editor | A safe subset (paragraphs, bullets, bold) keeps the PDF reliable |
+| Background job queue | Only if generation or sending proves too slow in testing |
+
+## Monthly running cost (estimate)
+
+**Now (pilot):** Vercel Hobby $0 · Supabase free $0 · Resend free $0 · Sentry free $0 · domain ~$1 · Claude ~$3–8 at around 50 proposals. **Total about $5–10/month.**
+
+**When the business relies on it daily:** Vercel Pro ~$20 · Supabase Pro ~$25 · the rest unchanged. **About $50–55/month.** Upgrade triggers are listed under "Hosting on free tiers".
+
+## Risks to watch
+
+| Risk | Mitigation |
+|------|------------|
+| DNS / domain verification delays Stage 2 | Add the records in Stage 0 |
+| Owner decisions late | Proposed defaults in `DECISIONS.md`; build with defaults clearly marked, and swap the text when confirmed |
+| AI quality varies by intake | Structured output, code checks, a 5-intake comparison, review flags |
+| API budget | Per-proposal and daily caps; costs visible on the admin page |
+| Stage 1 is large | Checkpoints are deployed one by one; the stage is not declared done until the full DoD passes |
