@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { createUserClient } from "@/lib/supabase/server";
 
@@ -31,6 +32,9 @@ type Lookup =
  * banned users); the profile query goes through row-level security.
  */
 export async function lookupCurrentUser(): Promise<Lookup> {
+  // Request-time only: the session check reads the clock, which must never be
+  // captured in a prerendered shell (Next.js instant-navigation validation).
+  await io();
   const supabase = await createUserClient();
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError || !authData.user) return { status: "signed_out" };
@@ -59,11 +63,34 @@ export async function lookupCurrentUser(): Promise<Lookup> {
   };
 }
 
+/**
+ * Light check for frequent actions (autosave): verifies the session token
+ * (locally when the project uses asymmetric signing keys) without loading the
+ * profile. Only use it where the database function called next checks the
+ * caller's role, ownership and active status itself — save_intake does.
+ */
+export async function lookupSession(): Promise<{ userId: string; supabase: UserClient } | null> {
+  await io();
+  const supabase = await createUserClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const sub = data?.claims?.sub;
+  if (error || typeof sub !== "string") return null;
+  return { userId: sub, supabase };
+}
+
 /** For pages: returns the user or redirects to the login page. */
 export async function requireUser(): Promise<CurrentUser> {
   const result = await lookupCurrentUser();
   if (result.status === "ok") return result.user;
   // Sign the disabled user out (clears their cookies), then show the reason.
+  if (result.status === "disabled") redirect("/auth/signout?reason=disabled");
+  redirect("/login");
+}
+
+/** For pages that query as the user: the user plus their verified client. */
+export async function requireUserWithClient(): Promise<{ user: CurrentUser; supabase: UserClient }> {
+  const result = await lookupCurrentUser();
+  if (result.status === "ok") return { user: result.user, supabase: result.supabase };
   if (result.status === "disabled") redirect("/auth/signout?reason=disabled");
   redirect("/login");
 }

@@ -1,0 +1,81 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { requireUserWithClient } from "@/lib/auth";
+import { todayInTimeZone } from "@/lib/intake/dates";
+import { loadProposalForEdit } from "@/lib/proposals/load";
+import { STATUS_LABELS } from "@/lib/proposals/status";
+import { AttachmentsPanel } from "./attachments-panel";
+import { IntakeWorkspace } from "./intake-workspace";
+
+
+async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { user, supabase } = await requireUserWithClient();
+  const proposal = await loadProposalForEdit(supabase, user, id);
+  if (!proposal) notFound();
+
+  const today = todayInTimeZone(proposal.timeZone);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-zinc-500">
+            <Link href="/" className="hover:underline">
+              Register
+            </Link>{" "}
+            / {proposal.reference}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900">
+            {proposal.intake.company_name.trim() || "New proposal"}
+          </h1>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-600">
+            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700">
+              {STATUS_LABELS[proposal.status] ?? proposal.status}
+            </span>
+            {proposal.isTest ? (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                Test proposal
+              </span>
+            ) : null}
+            <span>Owner: {proposal.ownerName}</span>
+          </p>
+        </div>
+      </div>
+
+      {!proposal.canEdit ? (
+        <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
+          {proposal.ownerId === user.id
+            ? `This proposal is ${(STATUS_LABELS[proposal.status] ?? proposal.status).toLowerCase()} and can’t be edited.`
+            : "You are viewing someone else’s proposal. Only the owner can edit it."}
+        </div>
+      ) : null}
+
+      <IntakeWorkspace
+        key={proposal.id}
+        proposalId={proposal.id}
+        initialRevision={proposal.revision}
+        initialIntake={proposal.intake}
+        initialLineItems={proposal.lineItems}
+        initialDuplicates={proposal.duplicates}
+        attachments={proposal.attachments}
+        canEdit={proposal.canEdit}
+        salespersonEmail={proposal.ownerEmail}
+        internalDomains={proposal.internalDomains}
+        timeZone={proposal.timeZone}
+        today={today}
+      >
+        <AttachmentsPanel proposalId={proposal.id} attachments={proposal.attachments} canEdit={proposal.canEdit} />
+      </IntakeWorkspace>
+    </div>
+  );
+}
+
+export default function ProposalPage({ params }: PageProps<"/proposals/[id]">) {
+  return (
+    <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-zinc-100" aria-label="Loading proposal" />}>
+      <ProposalWorkspace params={params} />
+    </Suspense>
+  );
+}
