@@ -127,6 +127,42 @@ Spend: $0.028 (2 calls). Not covered on the deployed app: adding a missing secti
 (both test drafts have all 8; covered by the database tests) and uploading a logo (no owner logo
 yet — the owner uploads it). PRO-2026-0006's scope now ends with " Covers all 4 clinics." (test proposal).
 
+### Checkpoint 1.5 — Freeze and approval (local)
+
+Local dev server against the shared database, migration 0009 applied. Two signed-in tabs:
+salesperson (owner of PRO-2026-0005) and salesperson · admin (approver). Commit: ddfd07e plus
+uncommitted 1.5 work. For this run, Settings held clearly labelled placeholders (company name
+"Invented Studio (test — replace in Settings)" and "TEST TERMS ONLY…" standard terms), set
+through the admin Settings page and cleared the same way afterwards. The values now match the
+pre-test copy exactly (diffed). Automated: `npm run db:test` (15 new 0009 checks), `npm test`
+136/136, lint, typecheck and build clean.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| V1 | Check blocks a stale section | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 (test, invented) | Check before submitting | Out-of-date section blocks; older sections listed for review | "Introduction: May be out of date…" under Fix before submitting; 5 sections under Check these | Browser | Pass |
+| V2 | Unresolved intake decisions block | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 | Re-run intake check (3 "needs a decision"), then Check before submitting | Status Needs information; submission blocked with the reason | First run: the Approval section hid its buttons with no reason → fixed (panel stays visible in Needs information). Retest: "AI drafting: Decide the items marked “needs a decision”…" | Browser + `proposals.status` | Fail → fixed → Pass |
+| V3 | Decisions clear the block | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 | Use the file; Proceed as is ×2 | Back to Draft; logged | `proposal.status_changed` "All blocking gaps resolved; back to draft"; 4 `analysis.decision` events (one item decided twice by a repeated click; last choice stands) | `events` | Pass |
+| V4 | Review items need a tick | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 | Check; try Submit without ticking | Submit disabled until ticked; tick recorded | Disabled until ticked; version saved with `flags_acknowledged` true and 5 review flags | Browser + `proposal_versions` | Pass |
+| V5 | Submit freezes the version | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 v1 | Tick, Submit for approval | Version 1 in review; PDF stored once with SHA-256; status In review; logged | v1 `in_review`, 27,162 bytes, sha `67d251c5…941a`; stored file hashed locally gives the same; `version.submitted`; status `awaiting_approval`; no leftover build rows | DB + storage + `sha256sum` | Pass |
+| V6 | Frozen PDF content | 2026-12-30 | local | ddfd07e+ | — | PRO-2026-0005 v1 | `pdftotext` on the stored file | No draft watermark; reference with version on cover and pages; settings text | No "DRAFT"; "PRO-2026-0005 (version 1)" on cover, "PRO-2026-0005 · v1" in headers; placeholder company and terms printed | `pdftotext` | Pass |
+| V7 | Edits blocked in review | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 | Reload page | All fields and edit buttons disabled; banner points to Withdraw to edit | 0 enabled inputs; banner shown | Browser | Pass |
+| V8 | Final download refused before approval | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 v1 | GET `…/pdf?final=1`; GET review copy | 403 and logged; review copy inline with matching hash | 403 "Only an approved version…"; `version.download_refused`; review copy 200 inline, `x-content-sha256` = DB hash = computed hash | fetch + `events` | Pass |
+| V9 | Approval queue | 2026-12-30 | local | ddfd07e+ | salesperson · admin | PRO-2026-0005 v1 | Open Approvals | Age, amounts, owner, flags | "waiting today", $8,500.00 one-off and $120.00 per month separately, owner, "5 items checked by salesperson", test badge | Browser | Pass |
+| V10 | Version page shows exact PDF and email | 2026-12-30 | local | ddfd07e+ | salesperson · admin | PRO-2026-0005 v1 | Open version | Hash, PDF, To/Reply-to/Subject/Attachment, body per template, summary | All shown; body follows the template with the PDF attached, signed with salesperson and company. PDF frame request 200 (the pane can't draw PDFs inline; Open PDF fallback) | Browser + network | Pass |
+| V11 | Request changes needs a comment | 2026-12-30 | local | ddfd07e+ | salesperson · admin | PRO-2026-0005 v1 | Empty comment; then comment + Request changes | Button disabled when empty; status Changes requested; comment shown to salesperson; editing allowed | As expected; approval row with decision changes_requested; salesperson sees the comment and 28 editable fields | Browser + `approvals` | Pass |
+| V12 | Withdraw from review | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 v2, v3 | Withdraw to edit | Version withdrawn, proposal back to Draft, logged | `withdrawn`; `version.withdrawn` ×2 | `events` | Pass |
+| V13 | An old screen cannot approve | 2026-12-30 | local | ddfd07e+ | salesperson · admin | PRO-2026-0005 v3, v4 | Manager opens version; salesperson withdraws; manager clicks Approve | Refused, nothing recorded, reason shown | v3: refused (no approval row) but the message vanished because the page refreshed → fixed (message stays with "Show the current state"). v4 retest: "Nothing was recorded. This version is no longer waiting for approval…" | Browser + `approvals` | Fail → fixed → Pass |
+| V14 | Approve | 2026-12-30 | local | ddfd07e+ | salesperson · admin | PRO-2026-0005 v5 | Approve this version | Approval names the version and hash; status Approved; logged | Approval row for v5, `self_approval` false, hash equals version hash; status `approved`; `version.approved` | DB | Pass |
+| V15 | Final download after approval | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 v5 | Download final PDF | Attachment; bytes match approved hash; logged | 200 attachment `PRO-2026-0005-v5.pdf`; hash `2ec1f34d…4329` = DB; `version.downloaded` | fetch + `events` | Pass |
+| V16 | Self-approval refused when off | 2026-12-30 | local | ddfd07e+ | salesperson · admin | PRO-2026-0006 v1 (test) | Admin submits own proposal; opens version | Approve disabled with reason | "You prepared this proposal, so another manager must approve it."; Approve disabled. Server refusal covered by the 0009 DB test. Version withdrawn afterwards | Browser + db:test | Pass |
+| V17 | Reopen an approved version | 2026-12-30 | local | ddfd07e+ | salesperson | PRO-2026-0005 v5 | Reopen for changes; GET final | v5 superseded; Draft; logged; final download now refused | `superseded`; status `draft`; `version.reopened`; final GET 403 | DB + fetch | Pass |
+
+Spend: $0.031 (2 intake-check calls, both started by mistake: a scripted click hit the intake
+"Check again" button instead of the Approval one). Price warnings and the warnings tick were
+not seen in the browser because the rate card is empty. They are covered by unit tests and the
+0009 DB test. Expired validity is covered by the DB test only. The 2 code fixes (V2, V13) pass
+lint, typecheck and 136 unit tests.
+
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 
@@ -137,9 +173,13 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | Cross-salesperson isolation and disabled-account sign-in not yet repeated on the deployed app (rows 8, 17, 18 ran locally against the same database) | Needs the second salesperson to sign in on the hosted site |
 | Sentry | Deferred by the owner (2026-12-29) |
 | Real API timeout, rate limit or refusal not yet seen | Handled in code and unit-tested; watch `ai_runs` failures in use |
-| Drafts are saved as written by the AI; Checkpoint 1.5 must re-run the code checks on the server at submission | Planned in 1.5 |
+| Drafts are saved as written by the AI; Checkpoint 1.5 must re-run the code checks on the server at submission | Done in 1.5 (checks re-run at submit); deployed verification pending |
+| Checkpoint 1.5 not yet verified on the deployed app | Needs push, then submit as the salesperson and approve as the admin, with placeholder settings set and cleared again |
+| The review copy of a version in review opens inline for the owner and managers; only the final download needs approval | By design for review; sending (Stage 2) sends only the approved file |
+| `allowedDevOrigins: ["127.0.0.1"]` in `next.config.ts` | Dev only, so a second signed-in local tab works; no effect on production |
+| Price-warning acknowledgement not yet exercised in the browser | Needs a rate card in Settings (owner content) |
 | Owner content not supplied yet: company details, logo, standard terms, rate card, past-proposal design | The owner fills these in Settings (never committed); preview shows placeholders until then |
-| Settings frozen per version | Needs the versions in Checkpoint 1.5; until then the preview uses current settings |
+| Settings frozen per version | Done in 1.5: each version stores a settings snapshot and its PDF; the draft preview still uses current settings |
 | Default "2 rounds of revisions" may disagree with what was agreed in the call (PRO-2026-0005 says one round of feedback) | Owner to set the default in Settings; salesperson checks the Terms page in the preview |
 | A section added by regeneration stores a plain title in the database (the app and PDF use the standard titles) | Cosmetic; tidy in 1.5 |
 | Start condition is printed exactly as entered | By design (code owns dates); salesperson reviews it in the preview |

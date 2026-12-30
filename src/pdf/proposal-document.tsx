@@ -7,6 +7,8 @@ import { PDF_FONT_FAMILY } from "./fonts";
 /** Everything the printed proposal shows. Built by code from saved data and a settings snapshot. */
 export type ProposalDocData = {
   reference: string;
+  /** Set on submitted versions; absent on the draft preview. */
+  version?: number;
   issueDate: string; // formatted for print
   validUntil: string | null;
   watermark: string | null;
@@ -220,7 +222,7 @@ export function ProposalDocument({ d }: { d: ProposalDocData }) {
           <Text style={s.coverAttn}>{d.client.contact ? `Attention: ${d.client.contact}` : " "}</Text>
           <View>
             {[
-              ["Reference", d.reference],
+              ["Reference", d.version ? `${d.reference} (version ${d.version})` : d.reference],
               ["Date", d.issueDate],
               ["Valid until", d.validUntil ?? "—"],
               ["Prepared by", [d.signatory.name, d.signatory.title].filter(Boolean).join(", ")],
@@ -244,7 +246,7 @@ export function ProposalDocument({ d }: { d: ProposalDocData }) {
       <Page size="A4" style={s.page} wrap>
         <View style={s.header} fixed>
           <Text style={{ flex: 1, paddingRight: 12 }}>{companyName}</Text>
-          <Text>{d.reference}</Text>
+          <Text>{d.version ? `${d.reference} · v${d.version}` : d.reference}</Text>
         </View>
 
         {before.length === 0 ? <Text style={s.p}>[The proposal text has not been written yet.]</Text> : null}

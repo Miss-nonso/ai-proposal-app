@@ -17,6 +17,7 @@ export function addDays(iso: string, days: number): string {
 
 export type DocInputs = {
   reference: string;
+  version?: number;
   issueDateIso: string;
   intake: Intake;
   lineItems: LineItem[];
@@ -38,6 +39,7 @@ export function buildDocData(x: DocInputs): ProposalDocData {
   signatory.email = p.reply_to_mode === "fixed" ? p.reply_to_email : x.owner.email;
   return {
     reference: x.reference,
+    version: x.version,
     issueDate: formatIsoDate(x.issueDateIso),
     validUntil: intake.validity_days ? formatIsoDate(addDays(x.issueDateIso, intake.validity_days)) : null,
     watermark: x.watermark,

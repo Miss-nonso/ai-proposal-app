@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { emptyIntake, emptyLineItem, type LineItem } from "@/lib/intake/types";
+import { buildClientEmail, greetingName, priceWarnings, totalsText, versionTotals } from "@/lib/versions/content";
+
+const item = (description: string, cents: number, extra: Partial<LineItem> = {}): LineItem => ({
+  ...emptyLineItem(),
+  description,
+  unit_price_cents: cents,
+  ...extra,
+});
+
+describe("client email", () => {
+  it("follows the template, greets by greeting or first name, and signs with person and company", () => {
+    const intake = { ...emptyIntake(), company_name: "Invented Ltd", contact_name: "Ada Obi", client_email: " ada@invented.example " };
+    const e = buildClientEmail({ intake, reference: "PRO-2026-0001", salespersonName: "Sam Sales", companyName: "Invented Studio" });
+    expect(e.subject).toBe("Proposal for Invented Ltd");
+    expect(e.recipientEmail).toBe("ada@invented.example");
+    expect(e.body.startsWith("Hi Ada,")).toBe(true);
+    expect(e.body).toContain("attached to this email as a PDF (reference PRO-2026-0001)");
+    expect(e.body.endsWith("Best regards,\n\nSam Sales\n\nInvented Studio")).toBe(true);
+    expect(greetingName({ greeting_name: "Dr Obi", contact_name: "Ada Obi" })).toBe("Dr Obi");
+  });
+  it("never contains amounts or internal notes", () => {
+    const intake = { ...emptyIntake(), company_name: "X", contact_name: "Y", client_email: "y@x.example", internal_notes: "Margin is thin" };
+    const e = buildClientEmail({ intake, reference: "PRO-2026-0002", salespersonName: "S", companyName: "C" });
+    expect(e.body).not.toMatch(/\$|Margin/);
+  });
+});
+
+describe("price warnings", () => {
+  const rateCard = { items: [{ service: "Consulting", unit: "day", min_unit_price_cents: 80_000 }], max_discount_bps: 1500 };
+
+  it("warns when a matching line is below the rate card minimum (units must match)", () => {
+    const w = priceWarnings({ pricing_type: "fixed" }, [item("Consulting days", 60_000, { unit: "days" }), item("Consulting", 50_000, { unit: "hour" })], rateCard);
+    expect(w).toHaveLength(1);
+    expect(w[0].message).toMatch(/\$600\.00 per days, below the rate card minimum of \$800\.00 per day for Consulting/);
+  });
+
+  it("warns when a discount is above the limit, per billing type, in integers", () => {
+    const ok = priceWarnings({ pricing_type: "fixed" }, [item("Build", 100_000), item("Loyalty", 15_000, { kind: "discount" })], rateCard);
+    expect(ok).toHaveLength(0); // exactly 15% is allowed
+    const over = priceWarnings({ pricing_type: "fixed" }, [item("Build", 100_000), item("Loyalty", 15_001, { kind: "discount" })], rateCard);
+    expect(over.map((x) => x.kind)).toEqual(["discount_limit"]);
+    expect(over[0].message).toMatch(/above the 15% limit/);
+  });
+});
+
+describe("version totals", () => {
+  it("keeps one-off and monthly apart", () => {
+    const t = versionTotals({ pricing_type: "fixed" }, [item("Build", 850_000), item("Hosting", 12_000, { billing: "monthly" })]);
+    expect(totalsText(t)).toEqual(["$8,500.00 one-off", "$120.00 per month"]);
+  });
+});

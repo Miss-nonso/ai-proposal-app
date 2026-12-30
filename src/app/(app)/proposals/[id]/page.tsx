@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { requireUserWithClient } from "@/lib/auth";
+import { hasRole, requireUserWithClient } from "@/lib/auth";
 import { todayInTimeZone } from "@/lib/intake/dates";
 import { loadProposalForEdit } from "@/lib/proposals/load";
 import { computeBasis } from "@/lib/draft/basis";
 import { loadAiState } from "@/lib/proposals/load-ai";
 import { STATUS_LABELS } from "@/lib/proposals/status";
+import { loadVersions } from "@/lib/versions/load";
 import { AiPanel } from "./ai-panel";
+import { ApprovalPanel } from "./approval-panel";
 import { AttachmentsPanel } from "./attachments-panel";
 import { IntakeWorkspace } from "./intake-workspace";
 import { PreviewPanel } from "./preview-panel";
@@ -20,7 +22,8 @@ async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }
   const { user, supabase } = await requireUserWithClient();
   const proposal = await loadProposalForEdit(supabase, user, id);
   if (!proposal) notFound();
-  const aiState = await loadAiState(supabase, proposal.id);
+  const [aiState, versions] = await Promise.all([loadAiState(supabase, proposal.id), loadVersions(supabase, proposal.id)]);
+  const isOwner = proposal.ownerId === user.id;
 
   const today = todayInTimeZone(proposal.timeZone);
 
@@ -54,7 +57,9 @@ async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }
       {!proposal.canEdit ? (
         <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
           {proposal.ownerId === user.id
-            ? `This proposal is ${(STATUS_LABELS[proposal.status] ?? proposal.status).toLowerCase()} and can’t be edited.`
+            ? proposal.status === "awaiting_approval" || proposal.status === "approved"
+              ? `This proposal is ${(STATUS_LABELS[proposal.status] ?? proposal.status).toLowerCase()} and can’t be edited. To change it, use “${proposal.status === "approved" ? "Reopen for changes" : "Withdraw to edit"}” in the Approval section below.`
+              : `This proposal is ${(STATUS_LABELS[proposal.status] ?? proposal.status).toLowerCase()} and can’t be edited.`
             : "You are viewing someone else’s proposal. Only the owner can edit it."}
         </div>
       ) : null}
@@ -83,6 +88,15 @@ async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }
         state={aiState}
         timeZone={proposal.timeZone}
         initialBasis={computeBasis(proposal.intake, proposal.lineItems)}
+      />
+
+      <ApprovalPanel
+        proposalId={proposal.id}
+        isOwner={isOwner}
+        canSubmit={isOwner && hasRole(user, "salesperson") && ["draft", "changes_requested", "needs_information"].includes(proposal.status)}
+        versions={versions}
+        timeZone={proposal.timeZone}
+        initialRevision={proposal.revision}
       />
 
       <PreviewPanel

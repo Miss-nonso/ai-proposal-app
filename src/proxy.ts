@@ -56,8 +56,8 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
-  // The draft PDF preview is shown inside the proposal page (same origin only).
-  const sameOriginFrame = /^\/api\/proposals\/[0-9a-f-]{36}\/preview$/i.test(path);
+  // PDFs shown inside the app's own pages (draft preview, version for review): same origin only.
+  const sameOriginFrame = /^\/api\/proposals\/[0-9a-f-]{36}\/(?:preview|versions\/[0-9a-f-]{36}\/pdf)$/i.test(path);
   response.headers.set("X-Frame-Options", sameOriginFrame ? "SAMEORIGIN" : "DENY");
   if (sameOriginFrame) response.headers.set("Content-Security-Policy", "frame-ancestors 'self'");
   response.headers.set("X-Content-Type-Options", "nosniff");

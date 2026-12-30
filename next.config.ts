@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
     "/**": ["./src/pdf/fonts/**/*"],
   },
   poweredByHeader: false,
+  // Development only: lets a second local tab on 127.0.0.1 (a second signed-in
+  // account, e.g. salesperson + approver) load the dev server's scripts.
+  allowedDevOrigins: ["127.0.0.1"],
 };
 
 export default nextConfig;
