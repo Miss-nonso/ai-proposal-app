@@ -68,6 +68,7 @@ function CheckList({ check, ack, setAck }: { check: SubmitCheck; ack: boolean; s
 export function ApprovalPanel({
   proposalId,
   isOwner,
+  proposalStatus,
   canSubmit,
   versions,
   timeZone,
@@ -75,6 +76,7 @@ export function ApprovalPanel({
 }: {
   proposalId: string;
   isOwner: boolean;
+  proposalStatus: string;
   canSubmit: boolean;
   versions: VersionSummary[];
   timeZone: string;
@@ -107,6 +109,9 @@ export function ApprovalPanel({
 
   const fmt = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone, dateStyle: "medium", timeStyle: "short" });
   const open = versions.find((v) => v.state === "in_review" || v.state === "approved") ?? null;
+  const sent = proposalStatus === "accepted_by_provider" || proposalStatus === "bounced";
+  // While a send is in progress or unconfirmed the version can't be reopened.
+  const canReopen = open?.state === "in_review" || (open?.state === "approved" && (proposalStatus === "approved" || sent));
   const lastReturned = !open && versions[0]?.state === "changes_requested" ? versions[0] : null;
 
   const refresh = () => startTransition(() => router.refresh());
@@ -158,7 +163,13 @@ export function ApprovalPanel({
               ? isOwner
                 ? "It can’t be edited while in review. To change anything, withdraw it first; that cancels the review."
                 : "Waiting for a manager."
-              : "This is the approved file. To change anything, reopen it; the approval will no longer apply."}
+              : sent
+                ? proposalStatus === "bounced"
+                  ? "This version was sent but bounced. Correct the address on the version page (same PDF, new approval), or reopen it to change the proposal."
+                  : "This version was sent. If something in it was wrong, reopen it: the next version is sent as a correction that replaces this one."
+                : proposalStatus === "approved"
+                  ? "This is the approved file. To change anything, reopen it; the approval will no longer apply."
+                  : "A send of this version is in progress or unconfirmed. See the version page."}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href={`/proposals/${proposalId}/versions/${open.id}`} className={btn}>
@@ -169,13 +180,18 @@ export function ApprovalPanel({
                 Download final PDF
               </a>
             ) : null}
-            {isOwner ? (
+            {isOwner && canReopen ? (
               <button
                 type="button"
                 className={btn}
                 disabled={!!busy}
                 onClick={async () => {
-                  const label = open.state === "approved" ? "Reopen this approved proposal? The approval will no longer apply and it must be approved again." : "Withdraw from review to edit it? The pending review is cancelled.";
+                  const label =
+                    open.state !== "approved"
+                      ? "Withdraw from review to edit it? The pending review is cancelled."
+                      : sent
+                        ? "Reopen this sent proposal for a correction? The client keeps the version already sent; the next version must be approved and is sent as a correction."
+                        : "Reopen this approved proposal? The approval will no longer apply and it must be approved again.";
                   if (!window.confirm(label)) return;
                   setBusy("withdraw");
                   try {
@@ -189,7 +205,7 @@ export function ApprovalPanel({
                   }
                 }}
               >
-                {open.state === "approved" ? "Reopen for changes" : "Withdraw to edit"}
+                {open.state !== "approved" ? "Withdraw to edit" : sent ? "Reopen to send a correction" : "Reopen for changes"}
               </button>
             ) : null}
           </div>

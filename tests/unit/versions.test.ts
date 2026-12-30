@@ -25,6 +25,22 @@ describe("client email", () => {
     const e = buildClientEmail({ intake, reference: "PRO-2026-0002", salespersonName: "S", companyName: "C" });
     expect(e.body).not.toMatch(/\$|Margin/);
   });
+  it("says it is a correction and names the version it replaces when an earlier version was sent", () => {
+    const intake = { ...emptyIntake(), company_name: "Invented Ltd", contact_name: "Ada Obi", client_email: "ada@invented.example", internal_notes: "secret" };
+    const e = buildClientEmail({
+      intake,
+      reference: "PRO-2026-0003",
+      salespersonName: "Sam Sales",
+      companyName: "Invented Studio",
+      replaces: { number: 1, sentOn: "30 December 2026" },
+    });
+    expect(e.subject).toBe("Corrected proposal for Invented Ltd (replaces PRO-2026-0003 version 1)");
+    expect(e.body).toContain("replaces the proposal we sent on 30 December 2026 (reference PRO-2026-0003, version 1)");
+    expect(e.body.endsWith("Best regards,\n\nSam Sales\n\nInvented Studio")).toBe(true);
+    expect(e.body).not.toMatch(/\$|secret/);
+    const plain = buildClientEmail({ intake, reference: "PRO-2026-0003", salespersonName: "S", companyName: "C", replaces: null });
+    expect(plain.subject).toBe("Proposal for Invented Ltd");
+  });
 });
 
 describe("price warnings", () => {

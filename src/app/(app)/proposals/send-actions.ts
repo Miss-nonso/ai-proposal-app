@@ -30,3 +30,67 @@ export async function sendVersion(input: unknown): Promise<SendResult> {
     };
   }
 }
+
+type OutcomeResult = { ok: boolean; message: string; reference?: string; stale?: boolean; versionId?: string };
+
+async function signedIn(area: string): Promise<
+  { ok: true; c: Extract<Awaited<ReturnType<typeof lookupCurrentUser>>, { status: "ok" }> } | { ok: false; r: OutcomeResult }
+> {
+  try {
+    const c = await lookupCurrentUser();
+    if (c.status === "ok") return { ok: true, c };
+    return { ok: false, r: { ok: false, message: c.status === "disabled" ? "Your account is disabled." : "You are signed out. Sign in again, then retry." } };
+  } catch (err) {
+    const rep = await reportError(err, { area });
+    return { ok: false, r: { ok: false, message: "The service is unavailable. Nothing changed; try again shortly.", reference: rep.reference } };
+  }
+}
+
+/** Database refusals with a message meant for the user; anything else is reported. */
+async function rpcFailure(error: { code?: string; message: string }, area: string, userId: string, details: Record<string, unknown>): Promise<OutcomeResult> {
+  if (error.code === "PX409") return { ok: false, stale: true, message: error.message };
+  if (error.code === "22023") return { ok: false, message: error.message };
+  if (error.code === "42501") {
+    return { ok: false, message: /^Only /.test(error.message) ? error.message : "You can’t do this (your access may have changed)." };
+  }
+  const rep = await reportError(error, { area, userId, details });
+  return { ok: false, message: `${rep.message} Nothing changed; you can try again.`, reference: rep.reference };
+}
+
+/** Records a bounce (from the bounce email in the sending mailbox). */
+export async function recordBounce(input: unknown): Promise<OutcomeResult> {
+  const parsed = z.object({ deliveryId: z.uuid(), note: z.string().max(1000) }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Invalid request (the note is at most 1,000 characters)." };
+  const s = await signedIn("delivery.bounce.auth");
+  if (!s.ok) return s.r;
+  const { error } = await s.c.supabase.rpc("record_bounce", { p_delivery_id: parsed.data.deliveryId, p_note: parsed.data.note });
+  if (error) return rpcFailure(error, "delivery.bounce", s.c.user.id, { deliveryId: parsed.data.deliveryId });
+  return { ok: true, message: "Bounce recorded. The owner and admins were alerted. A corrected address needs a new approval." };
+}
+
+/** Resolves an unconfirmed send after a person checked the Sent folder. */
+export async function resolveDelivery(input: unknown): Promise<OutcomeResult> {
+  const parsed = z.object({ deliveryId: z.uuid(), wasSent: z.boolean(), note: z.string().max(1000) }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Invalid request (the note is at most 1,000 characters)." };
+  const s = await signedIn("delivery.resolve.auth");
+  if (!s.ok) return s.r;
+  const d = parsed.data;
+  const { error } = await s.c.supabase.rpc("resolve_delivery", { p_delivery_id: d.deliveryId, p_was_sent: d.wasSent, p_note: d.note });
+  if (error) return rpcFailure(error, "delivery.resolve", s.c.user.id, { deliveryId: d.deliveryId });
+  return {
+    ok: true,
+    message: d.wasSent ? "Marked as sent." : "Marked as not sent. It can be sent again from the version page.",
+  };
+}
+
+/** Creates a new version with the same PDF for a corrected address (needs a new approval). */
+export async function readdressVersion(input: unknown): Promise<OutcomeResult> {
+  const parsed = z.object({ versionId: z.uuid(), email: z.string().max(320), confirm: z.string().max(320) }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  const s = await signedIn("version.readdress.auth");
+  if (!s.ok) return s.r;
+  const d = parsed.data;
+  const { data, error } = await s.c.supabase.rpc("readdress_version", { p_version_id: d.versionId, p_email: d.email, p_email_confirm: d.confirm });
+  if (error) return rpcFailure(error, "version.readdress", s.c.user.id, { versionId: d.versionId });
+  return { ok: true, versionId: data as string, message: "New version created with the same PDF and the corrected address. It needs approval before sending." };
+}

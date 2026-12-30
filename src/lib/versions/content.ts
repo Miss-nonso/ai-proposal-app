@@ -27,9 +27,26 @@ export function buildClientEmail(x: {
   reference: string;
   salespersonName: string;
   companyName: string;
+  /** The last version the mail server accepted for this client, when this one corrects it. */
+  replaces?: { number: number; sentOn: string } | null;
 }): ClientEmail {
   const name = greetingName(x.intake);
   const sign = [x.salespersonName.trim(), x.companyName.trim()].filter(Boolean).join("\n\n");
+  if (x.replaces) {
+    const body = [
+      `Hi ${name},`,
+      `Please find attached a corrected proposal (reference ${x.reference}). It replaces the proposal we sent on ${x.replaces.sentOn} (reference ${x.reference}, version ${x.replaces.number}); please use this one instead.`,
+      "It outlines the project scope, timeline, pricing details, and recommended approach.",
+      "If you have any questions or would like to make adjustments, feel free to reach out. We are happy to iterate with you.",
+      `Best regards,\n\n${sign}`,
+    ].join("\n\n");
+    return {
+      recipientEmail: x.intake.client_email.trim(),
+      recipientName: name,
+      subject: `Corrected proposal for ${x.intake.company_name.trim()} (replaces ${x.reference} version ${x.replaces.number})`,
+      body,
+    };
+  }
   const body = [
     `Hi ${name},`,
     "Thanks again for taking the time to speak with us. Based on our conversation, we have put together a customized proposal for your review.",

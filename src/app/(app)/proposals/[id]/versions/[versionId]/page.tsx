@@ -9,6 +9,7 @@ import { snapshotFromRows } from "@/lib/settings/schema";
 import { totalsText } from "@/lib/versions/content";
 import { loadVersion } from "@/lib/versions/load";
 import { DecisionForm } from "./decision-form";
+import { BounceForm, ReaddressForm, ResolveForm } from "./delivery-actions";
 
 export const metadata: Metadata = { title: "Proposal version · Proposals" };
 
@@ -45,7 +46,7 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
     supabase.from("app_settings").select("key, value"),
     supabase
       .from("deliveries")
-      .select("id, recipient_email, state, attempt, is_test, subject, message_id, error, created_at, updated_at, accepted_at")
+      .select("id, recipient_email, state, attempt, is_test, subject, message_id, error, outcome_note, resolved_at, created_at, updated_at, accepted_at")
       .eq("version_id", versionId)
       .order("created_at", { ascending: false }),
   ]);
@@ -63,6 +64,8 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
   const mayAct = (v.ownerId === user.id && hasRole(user, "salesperson")) || hasRole(user, "manager");
   const openDelivery = (deliveries ?? []).find((d) => d.state !== "failed");
   const canSend = mayAct && v.state === "approved" && v.isLatest && v.proposalStatus === "approved" && !expired && !openDelivery;
+  const isOwner = v.ownerId === user.id && hasRole(user, "salesperson");
+  const canReaddress = isOwner && v.state === "approved" && v.isLatest && v.proposalStatus === "bounced" && !expired;
 
   return (
     <div className="space-y-6">
@@ -91,6 +94,15 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
             {v.state === "in_review" ? ` · waiting ${waitingDays === 0 ? "less than a day" : `${waitingDays} day${waitingDays === 1 ? "" : "s"}`}` : ""}
           </span>
         </p>
+        {v.readdressedFrom ? (
+          <p className="mt-2 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900">
+            Address correction of{" "}
+            <Link href={`/proposals/${v.proposalId}/versions/${v.readdressedFrom.id}`} className="underline">
+              version {v.readdressedFrom.number}
+            </Link>
+            , whose email bounced. The PDF and email text are the same approved file (same SHA-256); only the recipient changed.
+          </p>
+        ) : null}
         {!v.isLatest ? (
           <p className="mt-2 rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-700">A newer version of this proposal exists. This one is kept for the record.</p>
         ) : null}
@@ -160,12 +172,37 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
                       {d.accepted_at ? ` · accepted ${fmt(d.accepted_at)}` : ` · updated ${fmt(d.updated_at)}`}
                       {d.attempt > 1 ? ` · attempt ${d.attempt}` : ""}
                     </p>
-                    {d.state === "delivery_not_confirmed" || d.state === "sending" ? (
+                    {d.state === "sending" ? (
                       <p className="mt-1 text-xs text-amber-900">
-                        {d.state === "sending"
-                          ? "Being sent. If this stays for more than a few minutes, the outcome is unknown: "
-                          : "The outcome is unknown: "}
-                        search the sending mailbox’s Sent folder for “{d.subject}”. It will not be sent again automatically.
+                        Being sent. If this stays for more than a few minutes, the outcome is unknown: search the sending mailbox’s Sent folder for “
+                        {d.subject}”. It will not be sent again automatically.
+                      </p>
+                    ) : null}
+                    {d.state === "delivery_not_confirmed" ? (
+                      hasRole(user, "manager") ? (
+                        <ResolveForm deliveryId={d.id} subject={d.subject} />
+                      ) : (
+                        <p className="mt-1 text-xs text-amber-900">
+                          The outcome is unknown. A manager checks the sending mailbox’s Sent folder for “{d.subject}” and records whether it was sent. It
+                          will not be sent again automatically.
+                        </p>
+                      )
+                    ) : null}
+                    {d.outcome_note ? (
+                      <p className="mt-1 text-xs text-zinc-700">
+                        {d.state === "bounced" ? "Bounce" : "Checked"}
+                        {d.resolved_at ? ` (${fmt(d.resolved_at)})` : ""}: {d.outcome_note}
+                      </p>
+                    ) : null}
+                    {d.state === "accepted_by_provider" && mayAct ? <BounceForm deliveryId={d.id} /> : null}
+                    {d.state === "bounced" && canReaddress && d.recipient_email === v.recipientEmail.trim().toLowerCase() ? (
+                      <ReaddressForm versionId={v.id} proposalId={v.proposalId} bounced={d.recipient_email} />
+                    ) : null}
+                    {d.state === "bounced" && !canReaddress && v.isLatest && v.proposalStatus === "bounced" ? (
+                      <p className="mt-1 text-xs text-zinc-600">
+                        {expired
+                          ? "The price validity has ended: the salesperson reopens the proposal and submits a new version."
+                          : "The salesperson who owns this proposal can correct the address; the new version needs approval."}
                       </p>
                     ) : null}
                     {d.state === "failed" ? <p className="mt-1 text-xs text-red-800">Not sent: {d.error || "the mail server did not accept it"}. Safe to try again.</p> : null}
@@ -173,7 +210,7 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-zinc-500">“Accepted” means the mail server took the email. SMTP can’t confirm it reached the inbox; bounces arrive in the sending mailbox.</p>
+              <p className="text-xs text-zinc-500">“Accepted” means the mail server took the email. SMTP can’t confirm it reached the inbox. Bounces arrive as emails in the sending mailbox; record them here.</p>
             </section>
           ) : null}
         </div>

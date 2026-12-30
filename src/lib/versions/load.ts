@@ -36,6 +36,8 @@ export type VersionDetail = VersionSummary & {
   reviewFlags: ReviewItem[];
   flagsAcknowledged: boolean;
   isLatest: boolean;
+  /** Set when this version only corrects the address of an earlier one (same PDF). */
+  readdressedFrom: { id: string; number: number } | null;
 };
 
 export type QueueItem = {
@@ -100,7 +102,7 @@ export async function loadVersion(supabase: UserClient, proposalId: string, vers
   const { data: v, error } = await supabase
     .from("proposal_versions")
     .select(
-      "id, proposal_id, number, state, created_by, created_at, closed_at, pdf_sha256, pdf_bytes, recipient_email, recipient_name, reply_to, email_subject, email_body, issue_date, valid_until, totals, warnings, review_flags, flags_acknowledged, proposals (reference, status, owner_id, company_name)",
+      "id, proposal_id, number, state, created_by, created_at, closed_at, pdf_sha256, pdf_bytes, recipient_email, recipient_name, reply_to, email_subject, email_body, issue_date, valid_until, totals, warnings, review_flags, flags_acknowledged, readdressed_from, proposals (reference, status, owner_id, company_name)",
     )
     .eq("id", versionId)
     .eq("proposal_id", proposalId)
@@ -133,6 +135,9 @@ export async function loadVersion(supabase: UserClient, proposalId: string, vers
     reviewFlags: v.review_flags as ReviewItem[],
     flagsAcknowledged: v.flags_acknowledged,
     isLatest: all[0]?.id === v.id,
+    readdressedFrom: v.readdressed_from
+      ? { id: v.readdressed_from as string, number: all.find((x) => x.id === v.readdressed_from)?.number ?? 0 }
+      : null,
   };
 }
 

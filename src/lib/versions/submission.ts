@@ -10,7 +10,7 @@ import { SECTION_TITLES, type Block, type Flag, type SectionKey, type SourceRef 
 import { hasRole, type CurrentUser } from "@/lib/auth";
 import { changedParts, computeBasis, BASIS_LABELS, type Basis } from "@/lib/draft/basis";
 import { isSimulatedFailure, reportError } from "@/lib/errors";
-import { todayInTimeZone } from "@/lib/intake/dates";
+import { formatIsoDate, todayInTimeZone } from "@/lib/intake/dates";
 import { validateIntake } from "@/lib/intake/validate";
 import { addDays, buildDocData } from "@/lib/pdf/proposal-data";
 import { loadProposalForEdit } from "@/lib/proposals/load";
@@ -265,11 +265,29 @@ export async function submitForApproval(
       throw up.error;
     }
 
+    // If an earlier version already reached the mail server, this one goes out as a correction.
+    const { data: lastSent, error: lsErr } = await supabase
+      .from("deliveries")
+      .select("accepted_at, updated_at, proposal_versions (number)")
+      .eq("proposal_id", proposal.id)
+      .eq("state", "accepted_by_provider")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (lsErr) throw lsErr;
+    const replaces = lastSent
+      ? {
+          number: (lastSent.proposal_versions as unknown as { number: number }).number,
+          sentOn: formatIsoDate(todayInTimeZone(proposal.timeZone, new Date(lastSent.accepted_at ?? lastSent.updated_at))),
+        }
+      : null;
+
     const email = buildClientEmail({
       intake: proposal.intake,
       reference: proposal.reference,
       salespersonName: owner.full_name,
       companyName: settings.profile.company_name,
+      replaces,
     });
     const { internal_notes: _notes, ...frozenIntake } = proposal.intake;
     void _notes; // never stored in a version: internal notes are not part of the proposal

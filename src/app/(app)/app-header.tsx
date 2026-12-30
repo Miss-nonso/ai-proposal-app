@@ -1,8 +1,11 @@
 import Link from "next/link";
-import { hasRole, requireUser } from "@/lib/auth";
+import { hasRole, requireUserWithClient } from "@/lib/auth";
 
 export async function AppHeader() {
-  const user = await requireUser();
+  const { user, supabase } = await requireUserWithClient();
+  // Unread alerts; the header still renders if this count can't be read.
+  const { count } = await supabase.from("alerts").select("id", { count: "exact", head: true }).is("read_at", null);
+  const unread = count ?? 0;
 
   const links = [
     { href: "/", label: "Register", show: true },
@@ -26,6 +29,13 @@ export async function AppHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-3 text-sm">
+          <Link
+            href="/alerts"
+            className={`rounded-md px-2.5 py-1.5 ${unread ? "bg-amber-100 font-medium text-amber-900 hover:bg-amber-200" : "text-zinc-700 hover:bg-zinc-100"}`}
+            aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"}
+          >
+            Alerts{unread ? ` (${unread})` : ""}
+          </Link>
           <span className="hidden text-zinc-600 sm:inline">
             {user.fullName}
             <span className="ml-2 text-xs text-zinc-400">{user.roles.join(" · ")}</span>
