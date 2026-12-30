@@ -163,6 +163,30 @@ not seen in the browser because the rate card is empty. They are covered by unit
 0009 DB test. Expired validity is covered by the DB test only. The 2 code fixes (V2, V13) pass
 lint, typecheck and 136 unit tests.
 
+### Checkpoint 1.5 on the deployed app
+
+Commit 21ecbb9 on https://ai-proposal-app-iota.vercel.app. One browser, accounts taken in turn.
+The same placeholder company name and terms were set through admin Settings
+(`settings.changed` ×2) and cleared again afterwards. The values now match the pre-test copy
+exactly (diffed).
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| DV1 | Check and tick before submit | 2026-12-30 | deployed | 21ecbb9 | salesperson | PRO-2026-0005 (test, invented) | Check before submitting | Review items listed; Submit disabled until ticked | 5 sections listed, "Ready to submit."; Submit disabled before the tick | Browser | Pass |
+| DV2 | Submit freezes the version | 2026-12-30 | deployed | 21ecbb9 | salesperson | PRO-2026-0005 v6 | Tick, Submit for approval | Version in review; PDF built once and hashed; logged | v6 `in_review` in about 4 s; 27,167 bytes; sha `8b3c4059…f809`; `version.submitted`; status `awaiting_approval` | Browser + DB | Pass |
+| DV3 | Review copy and refused final download | 2026-12-30 | deployed | 21ecbb9 | salesperson | PRO-2026-0005 v6 | GET review copy; GET `?final=1` | Review copy inline with hash = DB; final 403 and logged | 200 inline `…-v6-for-review.pdf`, computed hash = header = DB; final 403; `version.download_refused` | fetch + `events` | Pass |
+| DV4 | Edits blocked in review | 2026-12-30 | deployed | 21ecbb9 | salesperson | PRO-2026-0005 | Reload; type into Company name | Read-only with banner | "In review" badge and banner; typed text not accepted | Browser | Pass |
+| DV5 | Approval queue | 2026-12-30 | deployed | 21ecbb9 | salesperson · admin | PRO-2026-0005 v6 | Open Approvals | Age, amounts, owner, flags | "waiting today", $8,500.00 one-off and $120.00 per month separately, owner, 5 items checked, test badge | Browser | Pass |
+| DV6 | Version page, desktop and phone | 2026-12-30 | deployed | 21ecbb9 | salesperson · admin | PRO-2026-0005 v6 | Open version; 375 px viewport | Exact PDF (hash) and exact email; readable on a phone | Hash, PDF, To/Reply-to/Subject/Attachment and template body shown; at 375 px no sideways scroll, PDF shows in page, full-width Approve | Browser | Pass |
+| DV7 | Approve | 2026-12-30 | deployed | 21ecbb9 | salesperson · admin | PRO-2026-0005 v6 | Approve this version | Approval names the version and hash; Approved; logged | `approved`, `self_approval` false, approval hash = version hash; status `approved`; `version.approved` | DB | Pass |
+| DV8 | Final download is the submitted file | 2026-12-30 | deployed | 21ecbb9 | salesperson · admin | PRO-2026-0005 v6 | GET `?final=1` | Attachment; bytes identical to the file built at submission | 200 `application/pdf`, attachment `PRO-2026-0005-v6.pdf`, `private, no-store`; sha `8b3c4059…f809`, same as at submission | fetch | Pass |
+
+No AI calls in this run. Request changes, withdraw, reopen, the out-of-date-screen refusal and
+self-approval ran locally against the same database (V11–V17). They weren't repeated here to
+avoid more account switches. PRO-2026-0005 v6 stays approved; its PDF carries the placeholder
+company name and "TEST TERMS ONLY" text. It's a test proposal and sending doesn't exist until
+Stage 2.
+
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 
@@ -173,8 +197,8 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | Cross-salesperson isolation and disabled-account sign-in not yet repeated on the deployed app (rows 8, 17, 18 ran locally against the same database) | Needs the second salesperson to sign in on the hosted site |
 | Sentry | Deferred by the owner (2026-12-29) |
 | Real API timeout, rate limit or refusal not yet seen | Handled in code and unit-tested; watch `ai_runs` failures in use |
-| Drafts are saved as written by the AI; Checkpoint 1.5 must re-run the code checks on the server at submission | Done in 1.5 (checks re-run at submit); deployed verification pending |
-| Checkpoint 1.5 not yet verified on the deployed app | Needs push, then submit as the salesperson and approve as the admin, with placeholder settings set and cleared again |
+| Drafts are saved as written by the AI; Checkpoint 1.5 must re-run the code checks on the server at submission | Done in 1.5 (checks re-run at submit), verified on the deployed app |
+| PRO-2026-0005 v6 (test) is approved with placeholder company name and terms in its PDF | Reopen it before Stage 2 send tests, or use it only as a test send to an invented address |
 | The review copy of a version in review opens inline for the owner and managers; only the final download needs approval | By design for review; sending (Stage 2) sends only the approved file |
 | `allowedDevOrigins: ["127.0.0.1"]` in `next.config.ts` | Dev only, so a second signed-in local tab works; no effect on production |
 | Price-warning acknowledgement not yet exercised in the browser | Needs a rate card in Settings (owner content) |
