@@ -85,6 +85,7 @@ failure switch path was tested instead). The deployed run is below.
 | E6 | Failure switch (AI) | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Switch on for AI (10 min); Check again | Clear message, no call, no spend | "AI generation is switched off by the failure switch (testing). Try again later."; no run recorded; switch reset | Browser + `ai_runs`, `app_settings` | Pass |
 | E7 | Approve the submitted version | 2026-12-30 | deployed | 69a7581 | admin | PRO-2026-0007 v1 | Open version page (shows exact PDF hash and exact email); Approve this version | Approved; logged | v1 `approved`, proposal `approved`; event `version.approved` | Browser + DB | Pass |
 | E8 | Test 6: final download after approval | 2026-12-30 | deployed | 69a7581 | admin | PRO-2026-0007 v1 | GET `…/pdf?final=1` | The exact approved file; logged | 200 `attachment; filename="PRO-2026-0007-v1.pdf"`, 27,431 bytes, SHA-256 of the downloaded bytes `ef07ee05…4a6f` = the approved version's hash; event `version.downloaded`; no new error rows | fetch + DB | Pass |
+| E1d | Retest summary wording and decision label on the deployed app | 2026-12-30 | deployed | e3fb8e8 | admin (salesperson) | PRO-2026-0004 (test) | Emptied Project scope; Check intake; restored the original scope text; "Fixed in the intake" on the scope finding | Summary starts "Not ready for drafting"; decision shows "Fixed in the intake" | Summary "Not ready for drafting: a required field is empty (marked below). AI review: …"; status `needs_information`; label "Decided: Fixed in the intake"; scope text identical to before ($0.017). PRO-2026-0004 stays in Needs information for an AI question about its three shops | Browser + DB | Pass |
 | P1 | Admin changes a user's roles | 2026-12-30 | deployed | 69a7581 | admin | — | Admin → chinonsodaniels: untick salesperson, tick manager, Save | Saved and logged | Profile roles `{manager}`; event `admin.user_access_changed` "Access changed for …" | Browser + DB | Pass |
 | P2 | Without the salesperson role, a user can't create or edit proposals | 2026-12-30 | deployed | 69a7581 | manager (was salesperson) | PRO-2026-0003 | Signed in as chinonsodaniels; read the register; then called the database API directly with the user's own session: `create_proposal`, and an update to the intake of their own draft PRO-2026-0003 | No New proposal button; both refused by the database | Header "manager"; register visible, no New proposal button. `create_proposal` → 403 "Only an active salesperson can create proposals"; intake update → 403 permission denied; proposal count unchanged, PRO-2026-0003 unchanged | Browser + DB | Pass |
 | P3 | Admin disables an account | 2026-12-30 | deployed | 69a7581 | admin | — | Admin → chinonsodaniels: tick salesperson, untick manager, untick active, Save | Disabled, sessions ended, logged with before/after | Profile `{salesperson}`, inactive; event "Access changed … (disabled, signed out everywhere)" with before/after and `sessions_revoked: 6`; 0 sessions left | DB | Pass |
@@ -119,7 +120,7 @@ migration `0011_security_review.sql` (applied 2026-12-30) and the code at b63904
 | Item | Evidence | Result |
 |------|----------|--------|
 | Salesperson and approver complete intake → analysis → draft → edit → regenerate → submit → approve → download on production | E1b–E8 (salesperson chinonsodaniels; approver chinonsodaniels2020, admin — the owner decided an admin or manager can approve) | Pass |
-| PRD tests 1–4 live | PRD 1 + 3: E3; PRD 2: E1 (Fail) → fix → E1b (Pass); PRD 4: E4 | Pass |
+| PRD tests 1–4 live | PRD 1 + 3: E3; PRD 2: E1 (Fail) → fix → E1b, E1d (Pass); PRD 4: E4 | Pass |
 | …with Playwright evidence saved | Not done: the owner chose to skip Playwright for Stage 1. Evidence is this log, the database and in-app browser checks | **Gap (owner decision)** |
 | Test 5 (approval part) | E6, and earlier 1.5 deployed rows | Pass |
 | Test 6 (export part) | E8 | Pass |
@@ -133,9 +134,9 @@ migration `0011_security_review.sql` (applied 2026-12-30) and the code at b63904
 Checks at the end of the stage: `npm test` 151/151, `npm run db:test` all pass (0001–0011),
 lint, typecheck and build clean.
 
-**AI cost so far (all environments, one database):** 16 runs, all succeeded, $0.29 in total —
-7 intake checks $0.11, 4 full drafts $0.11, 5 section rewrites $0.07. The end-to-end run in
-this section cost $0.07 (two checks, one draft, one section rewrite).
+**AI cost so far (all environments, one database):** 17 runs, all succeeded, $0.30 in total —
+8 intake checks $0.12, 4 full drafts $0.11, 5 section rewrites $0.07. The end-to-end run in
+this section cost $0.07 (two checks, one draft, one section rewrite), plus $0.02 for the E1d retest.
 
 | E7 | Daily spend ceiling | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Ceiling set to today's spend + $0.01; Check again | Refused before calling Claude | "Today's AI spending limit ($0.14) is reached. It resets at midnight, business time."; no run recorded; ceiling restored to $3.00 (checked) | Browser + `ai_runs`, `app_settings` | Pass |
 | E8 | Unsaved intake edits | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Type in Goals, read the AI buttons at once and after saving | Disabled until saved, then enabled | Disabled with "Waiting for your intake changes to save."; enabled after "Saved at 10:15:22" (business time); revision 3 in DB | Browser + `proposal_intakes` | Pass |
@@ -337,7 +338,7 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | A section added by regeneration stores a plain title in the database (the app and PDF use the standard titles) | Cosmetic; tidy in 1.5 |
 | Start condition is printed exactly as entered | By design (code owns dates); salesperson reviews it in the preview |
 | Stage 1 has no Playwright evidence | Owner chose to skip it; evidence is this log. Revisit if a repeatable browser suite is wanted before launch |
-| Intake check summary could say "ready for drafting" above a blocking item (E1c); a "Fixed in the intake" decision displayed as "Answered in the intake" (E2) | Fixed locally (151/151, lint, typecheck, build); push and retest on the deployed app |
+| Intake check summary could say "ready for drafting" above a blocking item (E1c); a "Fixed in the intake" decision displayed as "Answered in the intake" (E2) | Fixed and verified on the deployed app at e3fb8e8 (E1d) |
 | A refused sign-in (disabled account, wrong password) is not written to the event log | There's no signed-in actor; Supabase Auth keeps its own sign-in logs. Revisit if the owner wants failed sign-ins in the app's log |
 | The health check reports whether AI is configured (yes/no) | Accepted: no key or detail is shown |
 | PRO-2026-0006 v2 (test) is still in review, prepared by the admin | Leave as a test item, or have a manager return it |
