@@ -56,7 +56,10 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
-  response.headers.set("X-Frame-Options", "DENY");
+  // The draft PDF preview is shown inside the proposal page (same origin only).
+  const sameOriginFrame = /^\/api\/proposals\/[0-9a-f-]{36}\/preview$/i.test(path);
+  response.headers.set("X-Frame-Options", sameOriginFrame ? "SAMEORIGIN" : "DENY");
+  if (sameOriginFrame) response.headers.set("Content-Security-Policy", "frame-ancestors 'self'");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   return response;

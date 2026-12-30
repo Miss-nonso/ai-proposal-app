@@ -4,11 +4,13 @@ import { Suspense } from "react";
 import { requireUserWithClient } from "@/lib/auth";
 import { todayInTimeZone } from "@/lib/intake/dates";
 import { loadProposalForEdit } from "@/lib/proposals/load";
+import { computeBasis } from "@/lib/draft/basis";
 import { loadAiState } from "@/lib/proposals/load-ai";
 import { STATUS_LABELS } from "@/lib/proposals/status";
 import { AiPanel } from "./ai-panel";
 import { AttachmentsPanel } from "./attachments-panel";
 import { IntakeWorkspace } from "./intake-workspace";
+import { PreviewPanel } from "./preview-panel";
 
 // AI drafting runs as a server action on this page; allow for a slow model answer.
 export const maxDuration = 300;
@@ -80,6 +82,13 @@ async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }
         initialRevision={proposal.revision}
         state={aiState}
         timeZone={proposal.timeZone}
+        initialBasis={computeBasis(proposal.intake, proposal.lineItems)}
+      />
+
+      <PreviewPanel
+        proposalId={proposal.id}
+        initialRevision={proposal.revision}
+        draftVersion={aiState.draft ? `${aiState.draft.id}:${aiState.draft.sections.map((x) => `${x.key}${x.revision}`).join(",")}` : "none"}
       />
     </div>
   );

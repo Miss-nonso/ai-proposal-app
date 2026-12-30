@@ -10,3 +10,8 @@ export type IntakeStateDetail = {
   /** Saving is stopped (conflict, signed out or no access). */
   problem: boolean;
 };
+
+/** Browser event with fingerprints of the intake parts draft sections depend on (live, as typed). */
+export const INTAKE_BASIS_EVENT = "proposal-intake-basis";
+
+export type IntakeBasisDetail = { proposalId: string; basis: Record<string, string> };

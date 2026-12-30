@@ -6,6 +6,7 @@ export type RateLimitRule = { limit: number; windowSeconds: number };
 export const RATE_LIMITS = {
   loginPerIp: { limit: 20, windowSeconds: 15 * 60 },
   loginPerEmail: { limit: 8, windowSeconds: 15 * 60 },
+  pdfPreviewPerUser: { limit: 60, windowSeconds: 10 * 60 },
 } satisfies Record<string, RateLimitRule>;
 
 /**

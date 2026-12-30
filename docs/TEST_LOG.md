@@ -71,7 +71,43 @@ the last commit; the row is re-run on the deployed app once committed.
 | A11 | Health check reports AI configuration | 2026-12-30 | local | uncommitted | none | — | `/api/health` | `"ai": "configured"`, no secret shown | As expected | curl | Pass |
 
 Not yet tested: a real timeout, rate limit or refusal from the API (handled in code; the
-failure switch path was tested instead), and everything on the deployed app.
+failure switch path was tested instead). The deployed run is below.
+
+### Checkpoint 1.3 on the deployed app
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| E1 | Health check with AI key | 2026-12-30 | deployed | 9922502 | none | — | `/api/health` | `"ai": "configured"`, no secret shown | `{"status":"ok","database":"ok","ai":"configured"}`, 230 ms | curl | Pass |
+| E2 | Intake check with conflict and injected instruction | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test, invented) | Same invented intake as A3 (3 clinics); pasted email says 4 clinics and contains the "$1 / zero no-shows" instruction; Check intake | Conflict + timeline need a decision; status "Needs information"; injection shown as an ignored notice | 7 findings, 2 blocking (clinic count conflict, 3-week timeline); injection notice with "Noted" only, the "$1" shown as "[amount removed]"; status changed and logged. 7.5 s, $0.015 | Browser + `events`, `ai_runs` | Pass |
+| E3 | Drafting blocked while a decision is open | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Look at step 2 before deciding | Button disabled with reason | "Decide the 2 items marked "needs a decision" first." | Browser | Pass |
+| E4 | Decisions unblock drafting | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Use the file (4 clinics); proceed with timeline | Each decision logged; status back to Draft | `analysis.decision` ×2; "All blocking gaps resolved; back to draft" | `analysis_decisions`, `events` | Pass |
+| E5 | Draft generation on Vercel | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Generate draft | Completes well inside the 300 s function limit; prose only; follows decisions; nothing forbidden | 8 sections, 0 blocked, 0 to review; uses 4 clinics; no "$1", "zero no-shows", client email or internal-note figures in the draft. 13.3 s, $0.030 | Browser + `drafts`, `draft_sections`, `ai_runs` | Pass |
+| E6 | Failure switch (AI) | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Switch on for AI (10 min); Check again | Clear message, no call, no spend | "AI generation is switched off by the failure switch (testing). Try again later."; no run recorded; switch reset | Browser + `ai_runs`, `app_settings` | Pass |
+| E7 | Daily spend ceiling | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Ceiling set to today's spend + $0.01; Check again | Refused before calling Claude | "Today's AI spending limit ($0.14) is reached. It resets at midnight, business time."; no run recorded; ceiling restored to $3.00 (checked) | Browser + `ai_runs`, `app_settings` | Pass |
+| E8 | Unsaved intake edits | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Type in Goals, read the AI buttons at once and after saving | Disabled until saved, then enabled | Disabled with "Waiting for your intake changes to save."; enabled after "Saved at 10:15:22" (business time); revision 3 in DB | Browser + `proposal_intakes` | Pass |
+
+Spend for this run: $0.045 (2 calls). PRO-2026-0006's intake was filled by SQL for speed (same
+invented data as A3); the pasted email, check, decisions and draft went through the deployed UI.
+
+### Checkpoint 1.4 — Workspace: edit, regenerate, preview, settings (local)
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| W1 | Database rules (settings, section edits, regeneration, choices) | 2026-12-30 | local | uncommitted (0008) | admin · salesperson ×2 | invented | `npm run db:test` | Only admins change settings (validated, logged with changed fields, unchanged save not logged); reference uses the prefix and business-time year; edits need the current revision; edited sections get a candidate instead of being overwritten; history is append-only; daily section limit; another salesperson can't touch the draft | All 10 new checks pass (and all earlier files); test data rolled back | Script output | Pass |
+| W2 | Text format, out-of-date tracking, printed pricing, PDF stress render | 2026-12-30 | local | uncommitted | — | invented | `npm test` | Paragraphs/bullets/bold round-trip; headings, links, HTML removed and reported; oversize refused; only sections that relied on a changed part are flagged; amounts don't count; one-off and monthly kept apart; half-up deposit cents; 30 line items with long names render on 3+ pages | 130/130. Stress PDF checked by eye: 4 pages, cover, long names wrap, table header repeats on the next page, separate totals, page x of y, watermark | Test output + PDF | Pass (one markup bug found and fixed: a heading line removed its whole paragraph) |
+| W3 | Settings page is admin-only | 2026-12-30 | local | uncommitted | salesperson | — | Open `/admin/settings` | Not found for a non-admin | "Not found" | Browser | Pass |
+| W4 | Hand edit of a section | 2026-12-30 | local | uncommitted | salesperson | PRO-2026-0005 (test, invented) | Edit Introduction, add a bold bullet and a "# heading" line, Save | Saved as revision 2, "Edited by hand", heading removed with a review flag, history row, event | As expected (`draft.section_edited`, flags 1, history `edited`) | Browser + `draft_sections`, `draft_section_history`, `events` | Pass |
+| W4a | Card showed old text after "Saved" | 2026-12-30 | local | uncommitted | salesperson | PRO-2026-0005 (test) | Same as W4 | New text shown at once | Old text stayed for 4–8 s (dev server page reload) next to "Saved" → card now shows the saved text with "Loading the saved version…" until the new revision arrives; choice buttons hidden meanwhile. Retest: shown at once | Browser | Pass (after fix) |
+| W5 | Regenerate an AI section with an instruction | 2026-12-30 | local | uncommitted | salesperson | PRO-2026-0005 (test) | Recommended approach → Regenerate… → "Shorter" | Only that section replaced; other sections untouched; run, history and event recorded | Replaced (revision 2); shorter, no prices or guarantees; other 7 unchanged. 6.5 s, $0.016 | Browser + `ai_runs`, `section_runs` (replaced), `events` | Pass |
+| W6 | Regenerate a hand-edited section | 2026-12-30 | local | uncommitted | salesperson | PRO-2026-0005 (test) | Introduction (edited) → "Warmer tone" | Edited text kept; old and new side by side; choose | Side by side with the request shown; "Use the new version" applied it (origin back to AI, history `candidate_used`). 6.0 s, $0.011 | Browser + `section_runs` (candidate), `events` (`draft.section_choice`) | Pass |
+| W7 | "May be out of date" | 2026-12-30 | local | uncommitted | salesperson | PRO-2026-0005 (test) | Add a sentence to Project scope | Sections that relied on the scope flagged at once; "Still correct" clears it | Introduction and Recommended approach flagged immediately; "Still correct" cleared Recommended approach and was logged (`draft.section_confirmed`) | Browser + `events` | Pass |
+| W7a | Sections from a draft written before tracking | 2026-12-30 | local | uncommitted | salesperson | PRO-2026-0005 (test) | Same as W7 | Still warned | The draft-level notice was hidden once any section had tracking, so the 5 older sections had no warning → notice now names the sections that can't be checked automatically. Retest: lists Project scope, Deliverables, Implementation…, Assumptions…, Next steps | Browser | Pass (after fix) |
+| W8 | Live preview | 2026-12-30 | local | uncommitted | salesperson | PRO-2026-0005 (test) | Open the page; fetch the preview; render the same data to a file | 200 PDF, frame allowed only from the app, shows the current text and code-owned pricing | 200 `application/pdf`, `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`. 4 pages: regenerated Introduction, edited needs section, shorter approach; one-off $8,500.00 and monthly $120.00 kept apart; deposit $4,250.00; valid until 29 January 2027; reference on every page; watermark; settings placeholders shown | Network + `pdftotext` | Pass |
+
+Not yet tested: adding a missing section in the UI (this draft has all 8; the database rule is
+covered by W1), and the settings page as admin (the local browser session is a salesperson).
+Both are part of the deployed run. The browser pane can't show a PDF inside a page, so the preview
+there is blank; real browsers show it. Spend: $0.027 (2 calls).
 
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
@@ -81,8 +117,12 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | Issue | Status |
 |-------|--------|
 | Cross-salesperson isolation and disabled-account sign-in not yet repeated on the deployed app (rows 8, 17, 18 ran locally against the same database) | Needs the second salesperson to sign in on the hosted site |
-| Migration 0006, sign-in "not recorded" notice, health config check and docs are uncommitted | Commit + push |
 | Sentry | Deferred by the owner (2026-12-29) |
-| Checkpoint 1.3 is tested locally only | Commit + push, set `ANTHROPIC_API_KEY` on Vercel, redeploy, then repeat A3–A9 on the deployed app (and time a draft against the Vercel limit) |
-| Migration 0007 is already applied to the shared database | Safe for the deployed (older) code: it only adds tables, functions and one setting |
+| Real API timeout, rate limit or refusal not yet seen | Handled in code and unit-tested; watch `ai_runs` failures in use |
+| Drafts are saved as written by the AI; Checkpoint 1.5 must re-run the code checks on the server at submission | Planned in 1.5 |
+| Owner content not supplied yet: company details, logo, standard terms, rate card, past-proposal design | The owner fills these in Settings (never committed); preview shows placeholders until then |
+| Settings frozen per version | Needs the versions in Checkpoint 1.5; until then the preview uses current settings |
+| Default "2 rounds of revisions" may disagree with what was agreed in the call (PRO-2026-0005 says one round of feedback) | Owner to set the default in Settings; salesperson checks the Terms page in the preview |
+| A section added by regeneration stores a plain title in the database (the app and PDF use the standard titles) | Cosmetic; tidy in 1.5 |
+| Start condition is printed exactly as entered | By design (code owns dates); salesperson reviews it in the preview |
 | ERR-U4YZ3QY5 (2026-12-29 23:43): sign-in rate-limit check failed with "fetch failed" (could not reach Supabase) | Looks like a one-off network drop; watch for repeats |

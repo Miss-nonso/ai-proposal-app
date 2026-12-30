@@ -1,5 +1,5 @@
 import "server-only";
-import type { StoredFinding, StoredSection } from "@/lib/ai/schemas";
+import { SECTION_TITLES, type StoredFinding, type StoredSection } from "@/lib/ai/schemas";
 
 type UserClient = Awaited<ReturnType<typeof import("@/lib/supabase/server").createUserClient>>;
 
@@ -10,7 +10,24 @@ export type AiUsage = {
   drafts_limit: number;
   analyses_used: number;
   analyses_limit: number;
+  sections_used: number;
+  sections_limit: number;
   unresolved_blocking: number;
+};
+
+/** A draft section as the workspace shows it. */
+export type WorkspaceSection = StoredSection & {
+  origin: "ai" | "edited";
+  revision: number;
+  basis: Record<string, string>;
+  updatedAt: string;
+  candidate: {
+    blocks: StoredSection["blocks"];
+    sources: StoredSection["sources"];
+    flags: StoredSection["flags"];
+    instruction: string;
+    created_at: string;
+  } | null;
 };
 
 export type AiAnalysisView = {
@@ -34,7 +51,7 @@ export type AiDraftView = {
   blockedFlags: number;
   reviewFlags: number;
   notes: string[];
-  sections: StoredSection[];
+  sections: WorkspaceSection[];
 };
 
 export type AiState = {
@@ -58,7 +75,7 @@ export async function loadAiState(supabase: UserClient, proposalId: string): Pro
     supabase
       .from("drafts")
       .select(
-        "id, number, created_at, intake_revision, blocked_flags, review_flags, notes, ai_runs (model, served_model, cost_micro_usd, duration_ms), draft_sections (key, position, title, blocks, sources, flags)",
+        "id, number, created_at, intake_revision, blocked_flags, review_flags, notes, ai_runs (model, served_model, cost_micro_usd, duration_ms), draft_sections (key, position, title, blocks, sources, flags, origin, revision, basis, candidate, updated_at)",
       )
       .eq("proposal_id", proposalId)
       .order("number", { ascending: false })
@@ -100,7 +117,12 @@ export async function loadAiState(supabase: UserClient, proposalId: string): Pro
         blockedFlags: d.blocked_flags,
         reviewFlags: d.review_flags,
         notes: (d.notes as string[]) ?? [],
-        sections: [...((d.draft_sections ?? []) as (StoredSection & { position: number })[])].sort((x, y) => x.position - y.position),
+        sections: [...((d.draft_sections ?? []) as (Omit<WorkspaceSection, "updatedAt"> & { position: number; updated_at: string })[])]
+          .sort((x, y) => x.position - y.position)
+          .map((row) => {
+            const { updated_at, ...rest } = row;
+            return { ...rest, title: SECTION_TITLES[rest.key] ?? rest.title, updatedAt: updated_at };
+          }),
       }
     : null;
 

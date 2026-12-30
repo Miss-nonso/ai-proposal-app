@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { INTAKE_STATE_EVENT } from "@/lib/proposals/intake-events";
+import { INTAKE_BASIS_EVENT, INTAKE_STATE_EVENT } from "@/lib/proposals/intake-events";
+import { computeBasis } from "@/lib/draft/basis";
 import { formatMoney } from "@/lib/money";
 import { formatIsoDate } from "@/lib/intake/dates";
 import {
@@ -353,6 +354,12 @@ export function IntakeWorkspace(props: {
   );
   const counts = summarize(issues);
   const totals = useMemo(() => computeTotals(derived.lineItems, derived.intake.pricing_type), [derived]);
+
+  // Tell the draft sections which intake parts changed (for "may be out of date").
+  const basisKey = useMemo(() => JSON.stringify(computeBasis(derived.intake, derived.lineItems)), [derived]);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(INTAKE_BASIS_EVENT, { detail: { proposalId, basis: JSON.parse(basisKey) } }));
+  }, [basisKey, proposalId]);
   const isRange = form.intake.pricing_type === "range";
   const errors = derived.errors;
   const fieldIssues = (field: string) => issues.filter((i) => i.field === field && i.severity !== "warning");

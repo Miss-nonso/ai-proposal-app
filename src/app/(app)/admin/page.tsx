@@ -51,6 +51,12 @@ async function AdminContent() {
           Times shown in {timeZone}. New accounts are added in the Supabase dashboard
           (Authentication → Users), then given roles here.
         </p>
+        <p className="mt-2 text-sm">
+          <a href="/admin/settings" className="font-medium text-zinc-900 underline">
+            Settings
+          </a>{" "}
+          — company details, logo, terms, payment wording, rate card, approval rule, time zone and AI limits.
+        </p>
       </div>
 
       <section>

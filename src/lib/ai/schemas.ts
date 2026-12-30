@@ -87,6 +87,14 @@ export const draftOutputSchema = z.object({
 });
 export type DraftOutput = z.infer<typeof draftOutputSchema>;
 
+/** One regenerated section. */
+export const sectionOutputSchema = z.object({
+  blocks: draftOutputSchema.shape.sections.element.shape.blocks,
+  claims: draftOutputSchema.shape.sections.element.shape.claims,
+  note_for_salesperson: z.string().describe("One short note for the salesperson, or an empty string."),
+});
+export type SectionOutput = z.infer<typeof sectionOutputSchema>;
+
 /** Stored shapes. */
 export type Block = { type: "paragraph"; text: string } | { type: "bullets"; items: string[] };
 
@@ -111,6 +119,8 @@ export type StoredSection = {
   blocks: Block[];
   sources: SourceRef[];
   flags: Flag[];
+  /** Fingerprints of the intake parts this text was based on (see lib/draft/basis). */
+  basis?: Record<string, string>;
 };
 
 export type StoredFinding = {

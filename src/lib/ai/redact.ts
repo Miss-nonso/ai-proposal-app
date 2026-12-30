@@ -88,7 +88,8 @@ const PRICING_LABEL: Record<string, string> = {
 };
 const BILLING_LABEL: Record<string, string> = { one_off: "one-off", monthly: "monthly", milestone: "per milestone" };
 
-function block(tag: string, attrs: Record<string, string>, body: string): string {
+/** Wraps data in a tag whose closing tag can't be forged from inside the data. */
+export function block(tag: string, attrs: Record<string, string>, body: string): string {
   const a = Object.entries(attrs)
     .map(([k, v]) => ` ${k}="${v.replace(/["<>&]/g, "")}"`)
     .join("");

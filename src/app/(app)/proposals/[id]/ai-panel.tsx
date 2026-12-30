@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useState, useTransition, type ReactNode } from "react";
-import type { Block, Flag, StoredFinding } from "@/lib/ai/schemas";
-import { INTAKE_STATE_EVENT, type IntakeStateDetail } from "@/lib/proposals/intake-events";
+import { useEffect, useState, useTransition } from "react";
+import type { StoredFinding } from "@/lib/ai/schemas";
+import type { Basis } from "@/lib/draft/basis";
+import { INTAKE_BASIS_EVENT, INTAKE_STATE_EVENT, type IntakeBasisDetail, type IntakeStateDetail } from "@/lib/proposals/intake-events";
 import type { AiState } from "@/lib/proposals/load-ai";
 import { analyseIntake, decideFinding, generateDraft } from "../ai-actions";
+import { MissingSections, SectionCard, type SectionEnv } from "./draft-sections";
 
 const KIND_LABEL: Record<StoredFinding["kind"], { label: string; cls: string }> = {
   missing: { label: "Missing", cls: "bg-red-100 text-red-800" },
@@ -48,54 +50,6 @@ function usd(micro: number) {
   return `$${(micro / 1_000_000).toFixed(2)}`;
 }
 
-function Bold({ text }: { text: string }) {
-  const parts = text.split("**");
-  return (
-    <>
-      {parts.map((p, i) => (i % 2 === 1 ? <strong key={i}>{p}</strong> : <Fragment key={i}>{p}</Fragment>))}
-    </>
-  );
-}
-
-function Blocks({ blocks }: { blocks: Block[] }) {
-  return (
-    <div className="space-y-3 text-sm leading-relaxed text-zinc-800">
-      {blocks.map((b, i) =>
-        b.type === "paragraph" ? (
-          <p key={i} className="whitespace-pre-line">
-            <Bold text={b.text} />
-          </p>
-        ) : (
-          <ul key={i} className="list-disc space-y-1 pl-5">
-            {b.items.map((it, j) => (
-              <li key={j}>
-                <Bold text={it} />
-              </li>
-            ))}
-          </ul>
-        ),
-      )}
-    </div>
-  );
-}
-
-function FlagList({ flags }: { flags: Flag[] }) {
-  if (!flags.length) return null;
-  return (
-    <ul className="space-y-1">
-      {flags.map((f, i) => (
-        <li
-          key={i}
-          className={`rounded-md px-2 py-1 text-xs ${f.severity === "blocked" ? "bg-red-50 text-red-900" : "bg-amber-50 text-amber-900"}`}
-        >
-          <span className="font-semibold">{f.severity === "blocked" ? "Blocked" : "Review"}:</span>{" "}
-          {f.kind !== "markup" ? <span className="font-mono">“{f.text}”</span> : null} {f.message}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(since);
   useEffect(() => {
@@ -111,12 +65,14 @@ export function AiPanel({
   initialRevision,
   state,
   timeZone,
+  initialBasis,
 }: {
   proposalId: string;
   canEdit: boolean;
   initialRevision: number;
   state: AiState;
   timeZone: string;
+  initialBasis: Basis;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -127,14 +83,23 @@ export function AiPanel({
   });
   const [busy, setBusy] = useState<{ what: "analysis" | "draft" | "decision"; since: number } | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [basis, setBasis] = useState<Basis>(initialBasis);
 
   useEffect(() => {
     const onState = (e: Event) => {
       const d = (e as CustomEvent<IntakeStateDetail>).detail;
       if (d?.proposalId === proposalId) setIntake({ revision: d.revision, dirty: d.dirty, problem: d.problem });
     };
+    const onBasis = (e: Event) => {
+      const d = (e as CustomEvent<IntakeBasisDetail>).detail;
+      if (d?.proposalId === proposalId) setBasis(d.basis);
+    };
     window.addEventListener(INTAKE_STATE_EVENT, onState);
-    return () => window.removeEventListener(INTAKE_STATE_EVENT, onState);
+    window.addEventListener(INTAKE_BASIS_EVENT, onBasis);
+    return () => {
+      window.removeEventListener(INTAKE_STATE_EVENT, onState);
+      window.removeEventListener(INTAKE_BASIS_EVENT, onBasis);
+    };
   }, [proposalId]);
 
   const { usage, analysis, draft } = state;
@@ -195,6 +160,15 @@ export function AiPanel({
             : null);
   const analysisBlockReason =
     notReady ?? (usage.analyses_used >= usage.analyses_limit ? `Today’s limit of ${usage.analyses_limit} checks for this proposal is reached.` : null);
+  const sectionBlockReason =
+    notReady ??
+    (openBlocking > 0
+      ? `Decide the ${openBlocking} item${openBlocking === 1 ? "" : "s"} marked “needs a decision” first.`
+      : usage.sections_used >= usage.sections_limit
+        ? `Today’s limit of ${usage.sections_limit} section rewrites for this proposal is reached.`
+        : capLeft <= 0
+          ? "Today’s AI spending limit is reached."
+          : null);
   const analysisOutdated = analysis && analysis.intakeRevision < intake.revision;
   const draftOutdated = draft && draft.intakeRevision < intake.revision;
 
@@ -214,7 +188,7 @@ export function AiPanel({
         </div>
         <p className="text-xs text-zinc-500">
           Today: {usd(usage.spent_micro_usd)} of {usd(usage.cap_micro_usd)} · drafts {usage.drafts_used}/{usage.drafts_limit} · checks{" "}
-          {usage.analyses_used}/{usage.analyses_limit}
+          {usage.analyses_used}/{usage.analyses_limit} · section rewrites {usage.sections_used}/{usage.sections_limit}
         </p>
       </div>
 
@@ -336,12 +310,40 @@ export function AiPanel({
         </p>
       ) : null}
 
-      {draft ? <DraftView draft={draft} outdated={!!draftOutdated} fmt={fmt} /> : null}
+      {draft ? (
+        <DraftView
+          draft={draft}
+          outdated={!!draftOutdated}
+          fmt={fmt}
+          env={{
+            proposalId,
+            draftId: draft.id,
+            canEdit,
+            intakeRevision: intake.revision,
+            aiBlockedReason: sectionBlockReason,
+            basis,
+            onChanged: refresh,
+          }}
+        />
+      ) : null}
     </section>
   );
 }
 
-function DraftView({ draft, outdated, fmt }: { draft: NonNullable<AiState["draft"]>; outdated: boolean; fmt: (iso: string) => string }) {
+function DraftView({
+  draft,
+  outdated,
+  fmt,
+  env,
+}: {
+  draft: NonNullable<AiState["draft"]>;
+  outdated: boolean;
+  fmt: (iso: string) => string;
+  env: SectionEnv;
+}) {
+  // Sections saved before per-section tracking have no basis, so they can't show
+  // their own "may be out of date" badge; the draft-level notice names them.
+  const untracked = draft.sections.filter((s) => Object.keys(s.basis ?? {}).length === 0);
   return (
     <div className="space-y-4 border-t border-zinc-100 pt-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
@@ -358,8 +360,12 @@ function DraftView({ draft, outdated, fmt }: { draft: NonNullable<AiState["draft
           {draft.reviewFlags} to review
         </span>
       </div>
-      {outdated ? (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">The intake changed after this draft was written. Generate a new draft to include the changes.</p>
+      {outdated && untracked.length ? (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          {untracked.length === draft.sections.length
+            ? "The intake changed after this draft was written. Review the sections, or generate a new draft to include the changes."
+            : `The intake changed after this draft was written. These sections can’t be checked automatically, so review them: ${untracked.map((s) => s.title).join(", ")}. Or generate a new draft.`}
+        </p>
       ) : null}
       {draft.notes.length ? (
         <ul className="list-disc space-y-1 rounded-md bg-zinc-50 py-2 pl-8 pr-3 text-xs text-zinc-700">
@@ -370,43 +376,9 @@ function DraftView({ draft, outdated, fmt }: { draft: NonNullable<AiState["draft
       ) : null}
 
       {draft.sections.map((s) => (
-        <Section key={s.key} title={s.title} badge="AI-drafted — review">
-          <Blocks blocks={s.blocks} />
-          <FlagList flags={s.flags} />
-          {s.sources.length ? (
-            <details className="text-xs text-zinc-600">
-              <summary className="cursor-pointer select-none">Sources ({s.sources.length})</summary>
-              <ul className="mt-1 space-y-1">
-                {s.sources.map((src, i) => (
-                  <li key={i}>
-                    <span className="text-zinc-800">{src.statement}</span> — {src.sourceLabel}: “{src.quote}”{" "}
-                    {src.verified ? <span className="text-emerald-700">✓ found</span> : <span className="font-semibold text-amber-800">not found</span>}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </Section>
+        <SectionCard key={`${s.key}:${s.revision}`} section={s} env={env} />
       ))}
-
-      <Section title="Timeline · Pricing · Validity · Payment terms · Standard terms" badge="Printed from saved data">
-        <p className="text-sm text-zinc-600">
-          These parts are filled in by the system from the intake and settings, never by the AI. The full preview comes with the PDF
-          workspace (Checkpoint 1.4).
-        </p>
-      </Section>
-    </div>
-  );
-}
-
-function Section({ title, badge, children }: { title: string; badge: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2 rounded-lg border border-zinc-200 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-zinc-900">{title}</h4>
-        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600">{badge}</span>
-      </div>
-      {children}
+      <MissingSections present={draft.sections.map((s) => s.key)} env={env} />
     </div>
   );
 }

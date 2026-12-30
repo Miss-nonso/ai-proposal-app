@@ -140,7 +140,7 @@ export type CheckContext = {
   oldProposalTexts: string[];
 };
 
-function blockText(blocks: Block[]): string {
+export function blockText(blocks: Block[]): string {
   return blocks.map((b) => (b.type === "paragraph" ? b.text : b.items.map((i) => `- ${i}`).join("\n"))).join("\n\n");
 }
 

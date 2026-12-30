@@ -2,6 +2,7 @@ import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { reportError } from "@/lib/errors";
 import type { Intake, LineItem } from "@/lib/intake/types";
+import { computeBasis } from "@/lib/draft/basis";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { codeFindings, finalizeDraft, finalizeFindings, injectionFindings } from "./checks";
 import { AI_ERROR_MESSAGES, callStructured, type AiCallResult } from "./client";
@@ -10,7 +11,7 @@ import { ANALYSIS_SYSTEM, DRAFT_SYSTEM, analysisUserMessage, draftUserMessage } 
 import { buildPayload, type FindingDecision, type PayloadAttachment } from "./redact";
 import { analysisOutputSchema, draftOutputSchema, type StoredFinding } from "./schemas";
 
-type UserClient = Awaited<ReturnType<typeof import("@/lib/supabase/server").createUserClient>>;
+export type UserClient = Awaited<ReturnType<typeof import("@/lib/supabase/server").createUserClient>>;
 
 export type AiActionResult =
   | { ok: true; message: string }
@@ -21,7 +22,7 @@ const DRAFT_MAX_TOKENS = 14_000;
 const ANALYSIS_TIMEOUT_MS = 60_000;
 const DRAFT_TIMEOUT_MS = 120_000;
 
-type AiSettings = {
+export type AiSettings = {
   daily_spend_cap_micro_usd: number;
   analysis_model: ModelId;
   draft_model: ModelId;
@@ -31,7 +32,7 @@ type AiSettings = {
 
 const EFFORTS: Effort[] = ["low", "medium", "high"];
 
-async function loadSettings(supabase: UserClient): Promise<AiSettings> {
+export async function loadSettings(supabase: UserClient): Promise<AiSettings> {
   const { data, error } = await supabase.from("app_settings").select("value").eq("key", "ai_settings").maybeSingle();
   if (error) throw error;
   const v = (data?.value ?? {}) as Record<string, unknown>;
@@ -47,7 +48,7 @@ async function loadSettings(supabase: UserClient): Promise<AiSettings> {
 const INTAKE_COLUMNS =
   "revision, company_name, contact_name, greeting_name, client_email, client_email_confirmed, call_date, client_needs, project_scope, goals, recommended_services, deliverables, internal_notes, pricing_type, tax_treatment, deposit_mode, deposit_bps, payment_terms, validity_days, timeline_mode, duration_value, duration_unit, start_date, end_date, start_condition, timeline_notes";
 
-async function loadInputs(supabase: UserClient, proposalId: string) {
+export async function loadInputs(supabase: UserClient, proposalId: string) {
   const [intakeRes, itemsRes, attRes] = await Promise.all([
     supabase.from("proposal_intakes").select(INTAKE_COLUMNS).eq("proposal_id", proposalId).maybeSingle(),
     supabase
@@ -85,7 +86,7 @@ async function loadInputs(supabase: UserClient, proposalId: string) {
 }
 
 /** Maps errors raised by the database functions to messages. */
-function rpcFailure(error: PostgrestError, settings: AiSettings | null): AiActionResult | null {
+export function rpcFailure(error: PostgrestError, settings: AiSettings | null): AiActionResult | null {
   switch (error.code) {
     case "PX409":
       return { ok: false, stale: true, message: "The intake changed since this page loaded. Let it save, then try again." };
@@ -109,7 +110,7 @@ function rpcFailure(error: PostgrestError, settings: AiSettings | null): AiActio
   }
 }
 
-async function finishRun(runId: string, r: AiCallResult<unknown>, errorReference: string | null) {
+export async function finishRun(runId: string, r: AiCallResult<unknown>, errorReference: string | null) {
   const service = createServiceClient();
   const { error } = await service.rpc("ai_finish_run", {
     p_run_id: runId,
@@ -129,9 +130,43 @@ async function finishRun(runId: string, r: AiCallResult<unknown>, errorReference
   if (error) await reportError(error, { area: "ai.finish", details: { runId } });
 }
 
-async function fail(err: unknown, area: string, userId: string, proposalId: string, message?: string): Promise<AiActionResult> {
+export async function fail(err: unknown, area: string, userId: string, proposalId: string, message?: string): Promise<AiActionResult> {
   const reported = await reportError(err, { area, userId, path: `/proposals/${proposalId}` });
   return { ok: false, message: message ?? reported.message, reference: reported.reference };
+}
+
+/** The latest intake check and the salesperson's decisions on it, as the prompt needs them. */
+export async function loadDecisions(supabase: UserClient, proposalId: string): Promise<{ analysisId: string; decisions: FindingDecision[] } | null> {
+  const { data: analysis, error } = await supabase
+    .from("intake_analyses")
+    .select("id, findings, analysis_decisions (finding_id, decision)")
+    .eq("proposal_id", proposalId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!analysis) return null;
+  const decided = new Map((analysis.analysis_decisions ?? []).map((d: { finding_id: string; decision: string }) => [d.finding_id, d.decision]));
+  const decisions: FindingDecision[] = (analysis.findings as StoredFinding[])
+    .filter((f) => decided.has(f.id))
+    .map((f) => ({ kind: f.kind, title: f.title, detail: f.detail, field: f.field, decision: decided.get(f.id)! }));
+  return { analysisId: analysis.id as string, decisions };
+}
+
+/** For the checks: other clients' names, and old-proposal text (never sent to Claude). */
+export async function loadCheckExtras(proposalId: string, attachments: PayloadAttachment[]) {
+  const service = createServiceClient();
+  const { data: others, error } = await service
+    .from("proposals")
+    .select("company_name")
+    .neq("id", proposalId)
+    .neq("company_name", "")
+    .limit(5000);
+  if (error) throw error;
+  return {
+    otherClientNames: (others ?? []).map((o) => o.company_name as string),
+    oldProposalTexts: attachments.filter((a) => a.purpose === "old_proposal" && a.extracted_text).map((a) => a.extracted_text as string),
+  };
 }
 
 // ---------------------------------------------------------------- analysis
@@ -231,30 +266,10 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
       return { ok: false, stale: true, message: "The intake changed since this page loaded. Let it save, then try again." };
     }
 
-    // Latest analysis and the salesperson's decisions on it.
-    const { data: analysis, error: aErr } = await supabase
-      .from("intake_analyses")
-      .select("id, findings, analysis_decisions (finding_id, decision)")
-      .eq("proposal_id", proposalId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (aErr) throw aErr;
-    if (!analysis) return { ok: false, message: "Check the intake first." };
-    const decided = new Map((analysis.analysis_decisions ?? []).map((d: { finding_id: string; decision: string }) => [d.finding_id, d.decision]));
-    const decisions: FindingDecision[] = (analysis.findings as StoredFinding[])
-      .filter((f) => decided.has(f.id))
-      .map((f) => ({ kind: f.kind, title: f.title, detail: f.detail, field: f.field, decision: decided.get(f.id)! }));
-
-    // For the checks: other clients' names, and old-proposal text (never sent to Claude).
-    const service = createServiceClient();
-    const [{ data: others, error: oErr }] = await Promise.all([
-      service.from("proposals").select("company_name").neq("id", proposalId).neq("company_name", "").limit(5000),
-    ]);
-    if (oErr) throw oErr;
-    const oldProposalTexts = inputs.attachments
-      .filter((a) => a.purpose === "old_proposal" && a.extracted_text)
-      .map((a) => a.extracted_text as string);
+    const latest = await loadDecisions(supabase, proposalId);
+    if (!latest) return { ok: false, message: "Check the intake first." };
+    const { analysisId, decisions } = latest;
+    const { otherClientNames, oldProposalTexts } = await loadCheckExtras(proposalId, inputs.attachments);
 
     const payload = buildPayload({
       intake: inputs.intake,
@@ -300,9 +315,10 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
 
     const checked = finalizeDraft(r.data, {
       sources: payload.sources,
-      otherClientNames: (others ?? []).map((o) => o.company_name as string),
+      otherClientNames,
       oldProposalTexts,
     });
+    const basis = computeBasis(inputs.intake, inputs.lineItems);
     // An answer missing most sections is not worth keeping (seen once in testing).
     if (checked.sections.length === 0 || checked.missing.length >= 3) {
       return fail(
@@ -322,8 +338,8 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
     const { data: saved, error: sErr } = await supabase.rpc("save_draft", {
       p_proposal_id: proposalId,
       p_run_id: runId,
-      p_analysis_id: analysis.id,
-      p_sections: checked.sections,
+      p_analysis_id: analysisId,
+      p_sections: checked.sections.map((sec) => ({ ...sec, basis })),
       p_notes: notes,
     });
     if (sErr) return rpcFailure(sErr, settings) ?? (await fail(sErr, "ai.draft.save", userId, proposalId));
