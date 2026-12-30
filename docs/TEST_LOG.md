@@ -346,6 +346,34 @@ are the owner's own inboxes on the test-mode allow-list; they are not written he
 Not yet run live for 2.1 (covered by DB tests S1): refusal for an expired, superseded or recipient-changed version,
 and a double-click *before* the first send. These run with the Stage 2 Definition of Done.
 
+### Checkpoint 2.2 — Delivery outcomes
+
+Commit 04f7e43 on https://ai-proposal-app-iota.vercel.app, migration `0013_delivery_outcomes.sql` applied 2026-12-30.
+Same invented client on PRO-2026-0008 (test). The labelled placeholder company name and terms were set for the
+run and cleared afterwards (diffed: identical). The made-up bounce address
+`brightwater.bounce.test.q7x2k9@gmail.com` was invented for this test, allow-listed for it and removed afterwards.
+The owner's own inbox addresses are not written here.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| O1 | Database rules for outcomes | 2026-12-30 | local + shared DB (rolled back) | 04f7e43 | — | — | `tests/db/0013_delivery_outcomes.test.sql` with every earlier DB test | Bounce: owner/manager only, note required, only from "accepted", logged, alert to owner + admins (not the person who did it). Unconfirmed: alert; manager-only resolve with a note; "not sent" allows attempt 2; "sent" is final. Address correction: owner only, confirmation must match, not the bounced address, same PDF and email, needs approval before sending. Reopen after send allowed, not while unconfirmed. Alerts private and read-only | First run: check 2 failed — the test's "server" step still carried the salesperson's sign-in, so the owner counted as the person who acted and wasn't alerted. Fixed the test to run that step with no user, as the real server does. Retest: 5/5 pass; all DB tests pass after applying | db:test | Fail → fixed → Pass |
+| O2 | Code checks | 2026-12-30 | local | 04f7e43 | — | — | `npm test`, lint, typecheck, build | Clean | 159/159 (new: correction email wording); lint, typecheck, build clean | CLI | Pass |
+| O3 | New screens deployed | 2026-12-30 | deployed | 04f7e43 | admin | — | Opened Alerts | Alerts link and page | "Alerts" in the header; page shows "No alerts." | Browser | Pass |
+| O4 | Correct a wrong send: reopen after sending | 2026-12-30 | deployed | 04f7e43 | salesperson | PRO-2026-0008 v1 → v2 | "Reopen to send a correction" on sent v1; changed the client email to the made-up address; Check before submitting; Submit | v1 replaced, logged; v2's email says it corrects v1 | Confirm: "Reopen this sent proposal for a correction?…"; event `version.reopened_after_send`; v2 subject "Corrected proposal for Brightwater Tutoring Centre (invented) (replaces PRO-2026-0008 version 1)", body "It replaces the proposal we sent on 30 December 2026 (reference PRO-2026-0008, version 1); please use this one instead." New PDF SHA-256 `7fa061cc…38bf` | Browser + DB | Pass |
+| O5 | Double click on Send (first send) | 2026-12-30 | deployed | 04f7e43 | admin | PRO-2026-0008 v2 | Approved v2; confirm screen; ticked; clicked Send now twice in one go | One email | "Sent: the mail server accepted the email…"; one delivery row (attempt 1), one `delivery.started` event; "250 2.0.0 OK" at 20:33:41 UTC; Message-ID `<d88497b3-….1@gmail.com>` | Browser + DB | Pass |
+| O6 | Bounce test | 2026-12-30 | deployed + sending mailbox | 04f7e43 | admin | PRO-2026-0008 v2 | Waited for the bounce email in the sending mailbox (owner read it: Gmail "Address not found — … the address couldn't be found, or is unable to receive mail"); Record a bounce with that text | Bounced state, logged, alert | Delivery and proposal `bounced` ("Needs attention"); note saved; event `delivery.bounced` 20:39:42 UTC "… bounced for … (recorded by hand)"; one unread alert to the salesperson who owns it; none to the admin who recorded it. Salesperson saw "Alerts (1)" in the header | Browser + DB + owner | Pass |
+| O7 | Correct the bounced address | 2026-12-30 | deployed | 04f7e43 | salesperson | PRO-2026-0008 v2 → v3 | "Correct the address…" on v2; owner typed their own inbox twice; Create version for approval | New version, same PDF and email, needs approval | v3 in review with the note "Address correction of version 2… same SHA-256"; same stored file, SHA-256 `7fa061cc…38bf`, same subject and body as v2; only the recipient changed; v2 replaced; intake email updated; event `version.readdressed` | Browser + DB | Pass |
+| O8 | Test 5: corrected address before approval | 2026-12-30 | deployed | 04f7e43 | salesperson | PRO-2026-0008 v3 | Called `start_delivery` with the salesperson's own session | Refused, logged, nothing sent | "Version 3 is in review, not approved. Only an approved version can be sent." (reason `not_approved`) | API | Pass |
+| O9 | Send the corrected version | 2026-12-30 | deployed + owner's inbox | 04f7e43 | admin | PRO-2026-0008 v3 | Approved v3 (approval names hash `7fa061cc…`); Send now | Accepted; arrives | "250 2.0.0 OK" 20:47:22 UTC; one row, attempt 1, PDF hash `7fa061cc…38bf`; proposal Sent. Owner confirmed it arrived. The received file was not hashed (the owner couldn't save it on this device); the server checks the stored file against the approved hash before attaching it | Browser + DB + owner | Pass (arrival confirmed by the owner) |
+| C3 | Clean-up | 2026-12-30 | deployed | 04f7e43 | admin | — | Cleared placeholder company name and terms; removed the made-up address from the allow-list; checked the failure switch | Identical to the pre-test copy; switch off | diff identical; allow-list back to the owner's 3 addresses (test mode on); switch off | DB diff | Pass |
+
+AI cost in this checkpoint: one intake check ($0.0128) that I triggered by mistake while looking for the
+"Check before submitting" button (the AI panel's "Check again" comes first on the page). Totals now 20 runs, $0.353294.
+
+Not yet run live for 2.2: the **unconfirmed-send test** (a send forced to fail after hand-over, then resolved by a
+manager). The failure switch can only force a failure *before* hand-over, so this needs the forced
+"after hand-over" failure added in Checkpoint 2.4. Resolving is covered by the database tests (O1).
+
 ## Open issues
 
 | Issue | Status |
@@ -375,4 +403,5 @@ and a double-click *before* the first send. These run with the Stage 2 Definitio
 | PRO-2026-0007 v1 (test) is approved; its frozen PDF carries the placeholder company name and terms | Test only; never send it to a real address |
 | Gmail may replace the app's Message-ID with its own | Not checked yet: compare the received message's headers with the delivery row. The subject and X-Delivery-Id header also identify the send in the Sent folder |
 | Owner's local `.env` had a second, blank `EMAIL_FROM` line (from the template) that overrode the real one | Fixed locally (blank line removed, backup kept outside the repo) |
+| Alerts appear in the app only | Emailed copies to the owner and admins arrive with Checkpoint 2.3 (alerts are stored with `email_state = pending` until then) |
 | ERR-U4YZ3QY5 (2026-12-29 23:43): sign-in rate-limit check failed with "fetch failed" (could not reach Supabase) | Looks like a one-off network drop; watch for repeats |
