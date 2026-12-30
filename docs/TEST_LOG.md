@@ -109,6 +109,24 @@ covered by W1), and the settings page as admin (the local browser session is a s
 Both are part of the deployed run. The browser pane can't show a PDF inside a page, so the preview
 there is blank; real browsers show it. Spend: $0.027 (2 calls).
 
+### Checkpoint 1.4 on the deployed app
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| D1 | Health and preview route protection | 2026-12-30 | deployed | 3b96dcd | none | PRO-2026-0006 | `/api/health`; preview URL and `/admin/settings` signed out | Health ok; preview refused; settings sends to sign-in | `{"status":"ok","database":"ok","ai":"configured"}`; preview 401; settings 307 to `/login` | curl | Pass |
+| D2 | Settings page as admin | 2026-12-30 | deployed | 3b96dcd | salesperson · admin | — | Open Admin → Settings | Page with all sections; banner says what still blocks submission | First request during the deploy switch-over returned "Not found" (old build still serving); a retry a minute later loaded the page with Company, Terms, Rate card, Approval, Time zone and AI sections and "Still needed…: Company name, Standard terms" | Browser | Pass |
+| D3 | Settings save is logged and reversible | 2026-12-30 | deployed | 3b96dcd | salesperson · admin | — | Default validity 30 → 31, Save; then back to 30 | Saved, logged with the changed field, value restored | `settings.changed` "proposal terms (default_validity_days)" ×2; value 30 again (checked in DB) | Browser + `events`, `app_settings` | Pass |
+| D4 | Out-of-range setting refused | 2026-12-30 | deployed | 3b96dcd | salesperson · admin | — | Validity 999, Save | Refused, field marked, nothing saved | Refused and marked, but the message was Zod's "Too big: expected number to be <=180" → plain messages ("Must be between 1 and 180", "Whole numbers only") added with a unit test; ships in the next push | Browser + `app_settings` | Pass (wording fix pending deploy) |
+| D5 | Hand edit of a section | 2026-12-30 | deployed | 3b96dcd | salesperson · admin | PRO-2026-0006 (test, invented) | Deliverables → add "**Clinic setup** for all four sites" → Save | Saved text shown at once, "Edited by hand" | Shown after 1.5 s with "Loading the saved version…", then confirmed; revision 2, bold kept | Browser + `draft_sections` | Pass |
+| D6 | Regenerate an AI section | 2026-12-30 | deployed | 3b96dcd | salesperson · admin | PRO-2026-0006 (test) | Project scope → "More detail" | Only that section replaced; no prices or dates | Replaced with a fuller list naming the 4 clinics; other sections unchanged. 5.3 s, $0.017 | Browser + `section_runs` (replaced), `events` | Pass |
+| D7 | Regenerate a hand-edited section, keep own text | 2026-12-30 | deployed | 3b96dcd | salesperson · admin | PRO-2026-0006 (test) | Deliverables → "Simpler language" → Keep my text | Side by side; own text kept; choice logged | As expected; `draft.section_choice` "kept the edited text". 5.3 s, $0.011 | Browser + `section_runs` (candidate), `events` | Pass |
+| D8 | "May be out of date" and "Still correct" | 2026-12-30 | deployed | 3b96dcd | salesperson · admin | PRO-2026-0006 (test) | Add a sentence to Project scope; Still correct on Deliverables | Tracked sections flagged at once; older sections named in the notice; confirm clears one | Project scope and Deliverables flagged immediately; notice lists the 6 older sections; Still correct cleared Deliverables (`draft.section_confirmed`). (One earlier click didn't register; repeated) | Browser + `events` | Pass |
+| D9 | Live preview | 2026-12-30 | deployed | 3b96dcd | salesperson · admin | PRO-2026-0006 (test) | Page preview link; fetch it; render the same saved data to a file | Follows the newest revisions; 200 PDF; frames only from the app; no caching | Link carries the latest section revisions; 200 `application/pdf`, 27,637 bytes, 1.2 s, `SAMEORIGIN`, `frame-ancestors 'self'`, `no-store`. 4 pages with the new scope, kept Deliverables, separate one-off/monthly totals, deposit $4,250.00, reference on every page | Network + `pdftotext` | Pass |
+
+Spend: $0.028 (2 calls). Not covered on the deployed app: adding a missing section in the page
+(both test drafts have all 8; covered by the database tests) and uploading a logo (no owner logo
+yet — the owner uploads it). PRO-2026-0006's scope now ends with " Covers all 4 clinics." (test proposal).
+
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 

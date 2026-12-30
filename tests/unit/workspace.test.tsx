@@ -6,7 +6,7 @@ import { blocksToText, textToBlocks } from "@/lib/draft/markup";
 import { emptyIntake, emptyLineItem, type Intake, type LineItem } from "@/lib/intake/types";
 import { buildPricing, percentOf } from "@/lib/pdf/pricing";
 import { addDays, buildDocData } from "@/lib/pdf/proposal-data";
-import { DEFAULT_PROFILE, DEFAULT_RATE_CARD, DEFAULT_TERMS, missingRequiredSettings, snapshotFromRows } from "@/lib/settings/schema";
+import { DEFAULT_PROFILE, DEFAULT_RATE_CARD, DEFAULT_TERMS, missingRequiredSettings, proposalTermsSchema, snapshotFromRows } from "@/lib/settings/schema";
 import { registerPdfFonts } from "@/pdf/fonts";
 import { ProposalDocument } from "@/pdf/proposal-document";
 
@@ -94,6 +94,13 @@ describe("settings snapshot", () => {
     expect(snap.profile.brand_colour).toBe(DEFAULT_PROFILE.brand_colour);
     expect(snap.timeZone).toBe("Africa/Lagos");
     expect(missingRequiredSettings(snap)).toEqual(["Company name", "Standard terms"]);
+  });
+  it("explains out-of-range numbers in plain words", () => {
+    const r = proposalTermsSchema.safeParse({ ...DEFAULT_TERMS, default_validity_days: 999, revision_rounds: 1.5 });
+    expect(r.success).toBe(false);
+    const msgs = Object.fromEntries((r.error?.issues ?? []).map((i) => [i.path.join("."), i.message]));
+    expect(msgs.default_validity_days).toBe("Must be between 1 and 180");
+    expect(msgs.revision_rounds).toBe("Whole numbers only");
   });
   it("adds validity days by calendar, across month and leap-year ends", () => {
     expect(addDays("2026-12-30", 30)).toBe("2027-01-29");

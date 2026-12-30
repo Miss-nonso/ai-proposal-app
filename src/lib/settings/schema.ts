@@ -7,6 +7,13 @@ import { PAYMENT_TERM_OPTIONS } from "@/lib/intake/types";
 
 export const PAYMENT_TERM_KEYS = PAYMENT_TERM_OPTIONS.map((o) => o.key) as [string, ...string[]];
 
+/** A whole number in a range, with a message the admin can act on. */
+const whole = (min: number, max: number, range = `between ${min} and ${max}`) =>
+  z
+    .number({ error: "Enter a number" })
+    .int("Whole numbers only")
+    .min(min, `Must be ${range}`)
+    .max(max, `Must be ${range}`);
 const text = (max: number) => z.string().trim().max(max, `At most ${max.toLocaleString("en-US")} characters`);
 
 export const businessProfileSchema = z
@@ -40,8 +47,8 @@ export const proposalTermsSchema = z.object({
   exclusions: text(5000),
   client_responsibilities: text(5000),
   contract_note: text(1000),
-  revision_rounds: z.number().int().min(0).max(10),
-  default_validity_days: z.number().int().min(1).max(180),
+  revision_rounds: whole(0, 10),
+  default_validity_days: whole(1, 180),
   tax_wording: z.object({
     exclusive: text(500).min(1, "Required"),
     inclusive: text(500).min(1, "Required"),
@@ -59,19 +66,19 @@ export const rateCardSchema = z.object({
       z.object({
         service: text(200).min(1, "Service name required"),
         unit: text(40),
-        min_unit_price_cents: z.number().int().min(0).max(100_000_000_000),
+        min_unit_price_cents: whole(0, 100_000_000_000, "between $0 and $1,000,000,000"),
       }),
     )
     .max(200),
-  max_discount_bps: z.number().int().min(0).max(10_000),
+  max_discount_bps: whole(0, 10_000, "between 0% and 100%"),
 });
 export type RateCard = z.infer<typeof rateCardSchema>;
 
 export const aiSettingsSchema = z.object({
-  daily_spend_cap_micro_usd: z.number().int().min(0).max(50_000_000),
-  drafts_per_proposal_per_day: z.number().int().min(0).max(50),
-  analyses_per_proposal_per_day: z.number().int().min(0).max(50),
-  sections_per_proposal_per_day: z.number().int().min(0).max(200),
+  daily_spend_cap_micro_usd: whole(0, 50_000_000, "between $0 and $50"),
+  drafts_per_proposal_per_day: whole(0, 50),
+  analyses_per_proposal_per_day: whole(0, 50),
+  sections_per_proposal_per_day: whole(0, 200),
   analysis_model: z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]),
   draft_model: z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]),
   analysis_effort: z.enum(["low", "medium", "high"]),
