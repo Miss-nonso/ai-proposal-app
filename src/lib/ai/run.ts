@@ -233,6 +233,11 @@ export async function runAnalysis(supabase: UserClient, userId: string, proposal
       }
       await finishRun(runId, r, null);
       summary = r.data.summary.slice(0, 2000);
+      // The AI can call the intake ready even when a required field is empty; don't let the summary say so.
+      const codeBlocking = code.findings.filter((f) => f.blocking).length;
+      if (codeBlocking > 0) {
+        summary = `Not ready for drafting: ${codeBlocking === 1 ? "a required field is" : `${codeBlocking} required fields are`} empty (marked below). AI review: ${summary}`.slice(0, 2000);
+      }
       findings = finalizeFindings(r.data, allCodeFindings, payload.sources, fileNames);
     }
 

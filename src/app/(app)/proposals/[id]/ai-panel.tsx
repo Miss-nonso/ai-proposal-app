@@ -40,11 +40,10 @@ const DECISIONS: Record<StoredFinding["kind"], { value: string; label: string }[
   ],
 };
 
-const DECISION_LABEL: Record<string, string> = Object.fromEntries(
-  Object.values(DECISIONS)
-    .flat()
-    .map((d) => [d.value, d.label]),
-);
+// The same value can read differently per kind ("fixed" on a gap vs. on a question).
+function decisionLabel(kind: keyof typeof DECISIONS, value: string) {
+  return DECISIONS[kind]?.find((d) => d.value === value)?.label ?? value;
+}
 
 function usd(micro: number) {
   return `$${(micro / 1_000_000).toFixed(2)}`;
@@ -255,7 +254,7 @@ export function AiPanel({
                 {f.question_for_client ? <p className="mt-1 text-xs text-sky-800">Ask the client: {f.question_for_client}</p> : null}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {decided ? (
-                    <span className="text-xs text-emerald-800">Decided: {DECISION_LABEL[decided.decision] ?? decided.decision}</span>
+                    <span className="text-xs text-emerald-800">Decided: {decisionLabel(f.kind, decided.decision)}</span>
                   ) : null}
                   {canEdit
                     ? DECISIONS[f.kind].map((d) => (

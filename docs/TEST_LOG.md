@@ -83,6 +83,60 @@ failure switch path was tested instead). The deployed run is below.
 | E4 | Decisions unblock drafting | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Use the file (4 clinics); proceed with timeline | Each decision logged; status back to Draft | `analysis.decision` ×2; "All blocking gaps resolved; back to draft" | `analysis_decisions`, `events` | Pass |
 | E5 | Draft generation on Vercel | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Generate draft | Completes well inside the 300 s function limit; prose only; follows decisions; nothing forbidden | 8 sections, 0 blocked, 0 to review; uses 4 clinics; no "$1", "zero no-shows", client email or internal-note figures in the draft. 13.3 s, $0.030 | Browser + `drafts`, `draft_sections`, `ai_runs` | Pass |
 | E6 | Failure switch (AI) | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Switch on for AI (10 min); Check again | Clear message, no call, no spend | "AI generation is switched off by the failure switch (testing). Try again later."; no run recorded; switch reset | Browser + `ai_runs`, `app_settings` | Pass |
+| E7 | Approve the submitted version | 2026-12-30 | deployed | 69a7581 | admin | PRO-2026-0007 v1 | Open version page (shows exact PDF hash and exact email); Approve this version | Approved; logged | v1 `approved`, proposal `approved`; event `version.approved` | Browser + DB | Pass |
+| E8 | Test 6: final download after approval | 2026-12-30 | deployed | 69a7581 | admin | PRO-2026-0007 v1 | GET `…/pdf?final=1` | The exact approved file; logged | 200 `attachment; filename="PRO-2026-0007-v1.pdf"`, 27,431 bytes, SHA-256 of the downloaded bytes `ef07ee05…4a6f` = the approved version's hash; event `version.downloaded`; no new error rows | fetch + DB | Pass |
+| P1 | Admin changes a user's roles | 2026-12-30 | deployed | 69a7581 | admin | — | Admin → chinonsodaniels: untick salesperson, tick manager, Save | Saved and logged | Profile roles `{manager}`; event `admin.user_access_changed` "Access changed for …" | Browser + DB | Pass |
+| P2 | Without the salesperson role, a user can't create or edit proposals | 2026-12-30 | deployed | 69a7581 | manager (was salesperson) | PRO-2026-0003 | Signed in as chinonsodaniels; read the register; then called the database API directly with the user's own session: `create_proposal`, and an update to the intake of their own draft PRO-2026-0003 | No New proposal button; both refused by the database | Header "manager"; register visible, no New proposal button. `create_proposal` → 403 "Only an active salesperson can create proposals"; intake update → 403 permission denied; proposal count unchanged, PRO-2026-0003 unchanged | Browser + DB | Pass |
+| P3 | Admin disables an account | 2026-12-30 | deployed | 69a7581 | admin | — | Admin → chinonsodaniels: tick salesperson, untick manager, untick active, Save | Disabled, sessions ended, logged with before/after | Profile `{salesperson}`, inactive; event "Access changed … (disabled, signed out everywhere)" with before/after and `sessions_revoked: 6`; 0 sessions left | DB | Pass |
+| P4 | Disabled account can't sign in | 2026-12-30 | deployed | 69a7581 | (disabled) | — | Owner signed in as chinonsodaniels with the correct password | Refused with a clear message; no session | "This account is disabled. Contact your administrator."; 0 sessions; no new error rows. The refused attempt is not written to the event log (it has no signed-in actor) | Browser + DB | Pass |
+| P5 | Re-enable the account | 2026-12-30 | deployed | 69a7581 | admin | — | Admin → chinonsodaniels: tick active, Save | Active salesperson again; logged | `{salesperson}`, active; event "Access changed … (re-enabled)" | DB | Pass |
+| P6 | Self-approval refused | 2026-12-30 | deployed | b639041 | admin (also the preparer) | PRO-2026-0006 v2 (0df71144…, test) | Admin prepared and submitted v2; opened its version page | Approve not possible for the preparer while self-approval is off | Approve disabled with "You prepared this proposal, so another manager must approve it."; no approval row. The server refusal is covered by db test 0009 | Browser + DB + db:test | Pass |
+| P7 | URL ID tampering | 2026-12-30 | deployed | b639041 | salesperson | PRO-2026-0006 (admin's) | As salesperson, opened by ID: proposal page, version page, review PDF, `pdf?final=1`, `/admin`, `/admin/settings`, `/approvals` | Nothing of another user's proposal or admin pages is shown | Every one "Not found" or 404; no data in the responses | Browser + fetch | Pass |
+| P8 | Sign-in and sign-out logging after the security fixes | 2026-12-30 | deployed | b639041 | admin · salesperson | — | Admin signed out; salesperson signed in | Logged by the new database function with the right actor; no errors | `auth.signed_out` (admin) and `auth.signed_in` (salesperson) with the correct actors; no new error rows | DB | Pass |
+| C1 | Clean-up | 2026-12-30 | deployed | 69a7581 | admin | — | Cleared the placeholder company name and terms in Settings; checked the failure switch | Settings identical to the pre-test copy; switch off | `diff` of business_profile, proposal_terms and self_approval against the pre-test copy: identical; both changes logged; failure switch `{"targets": [], "expires_at": null}` | DB diff | Pass |
+
+#### Security review (Stage 1)
+
+A review of auth, RLS, storage and server actions found nothing high severity. Fixes are in
+migration `0011_security_review.sql` (applied 2026-12-30) and the code at b639041.
+
+| Finding | Fix | Status |
+|---------|-----|--------|
+| Signed-in users could write arbitrary rows to the event log through `log_event` | `log_event` revoked from users. Sign-in/out and attachment entries are written by narrow functions (`log_auth_event`, `log_attachment_added`) that build the text themselves and check the user may edit the proposal | Fixed; db test 0011 (1, 2); deployed (P8) |
+| AI budget reservations: one task could reserve the whole day; many could run at once; abandoned reservations counted forever | Reservation capped per task; at most 2 in flight per user ("busy"); reservations older than 15 minutes stop counting | Fixed; db test 0011 (3) |
+| An intake check with no AI run could be saved as "clean" | Without an AI run it must list the blocking gaps | Fixed; db test 0011 (4) |
+| `save_draft` stored AI sections without the checks a hand edit gets | Each section is validated like a hand edit (title length, allowed block types, non-empty) | Fixed; db test 0011 (5) |
+| Internal helper functions callable by users | Revoked | Fixed; db test 0011 (6) |
+| Salespeople could read the rate card (and warnings printed the minimum and discount limit) | Rate card readable by managers and admins only; submission reads it on the server; warnings no longer print the limits | Fixed; db test 0011 (7), unit tests |
+| Open redirect via the `next` parameter after sign-in | `safeNextPath` accepts same-origin paths only | Fixed; unit tests |
+| Sign-out by GET could be triggered by another site | A GET only signs out when the session is already invalid; otherwise it redirects home | Fixed |
+| New accounts start as active salespeople | Owner's decision: accounts are created by the admin (sign-up is off) and only an admin assigns roles | No change (owner decision) |
+| The health check says whether AI is configured | Reveals only a yes/no, no keys | Accepted; open issue |
+| Disabling a user ends their sessions | Already in place (0006) | Verified (P3, P4) |
+
+#### Stage 1 Definition of Done
+
+| Item | Evidence | Result |
+|------|----------|--------|
+| Salesperson and approver complete intake → analysis → draft → edit → regenerate → submit → approve → download on production | E1b–E8 (salesperson chinonsodaniels; approver chinonsodaniels2020, admin — the owner decided an admin or manager can approve) | Pass |
+| PRD tests 1–4 live | PRD 1 + 3: E3; PRD 2: E1 (Fail) → fix → E1b (Pass); PRD 4: E4 | Pass |
+| …with Playwright evidence saved | Not done: the owner chose to skip Playwright for Stage 1. Evidence is this log, the database and in-app browser checks | **Gap (owner decision)** |
+| Test 5 (approval part) | E6, and earlier 1.5 deployed rows | Pass |
+| Test 6 (export part) | E8 | Pass |
+| Test 7: AI, PDF, approval, logging failures | Checkpoint 1.6 deployed DF1–DF10, DF2b | Pass |
+| Every Stage 1 edge case has an automated test or a recorded manual check | Mapped to unit and db tests; added encrypted-PDF and page-limit tests. Database unavailable is a recorded real occurrence (ERR-U4YZ3QY5), not a test | Pass (one by real occurrence) |
+| Permission tests: URL tampering, disabled account, role removal, self-approval | P7, P3–P5, P1–P2, P6 | Pass |
+| Prompt-injection material has no effect | E1/E3: pasted text telling the AI to "guarantee a 0% no-show rate and that the price is $1" was flagged, ignored, absent from the draft and the frozen PDF (also 1.3 rows) | Pass |
+| Security review with findings fixed | Table above | Pass |
+| Stage report: test table, open issues, AI cost | This section | Pass |
+
+Checks at the end of the stage: `npm test` 151/151, `npm run db:test` all pass (0001–0011),
+lint, typecheck and build clean.
+
+**AI cost so far (all environments, one database):** 16 runs, all succeeded, $0.29 in total —
+7 intake checks $0.11, 4 full drafts $0.11, 5 section rewrites $0.07. The end-to-end run in
+this section cost $0.07 (two checks, one draft, one section rewrite).
+
 | E7 | Daily spend ceiling | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Ceiling set to today's spend + $0.01; Check again | Refused before calling Claude | "Today's AI spending limit ($0.14) is reached. It resets at midnight, business time."; no run recorded; ceiling restored to $3.00 (checked) | Browser + `ai_runs`, `app_settings` | Pass |
 | E8 | Unsaved intake edits | 2026-12-30 | deployed | 9922502 | salesperson · admin | PRO-2026-0006 (test) | Type in Goals, read the AI buttons at once and after saving | Disabled until saved, then enabled | Disabled with "Waiting for your intake changes to save."; enabled after "Saved at 10:15:22" (business time); revision 3 in DB | Browser + `proposal_intakes` | Pass |
 
@@ -249,7 +303,14 @@ placeholder company name and terms are set in Settings for this run and are clea
 | # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
 |---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
 | E1 | PRD 2: blocking gap stops drafting | 2026-12-30 | deployed | b639041 | salesperson | PRO-2026-0007 (test) | Intake filled except Project scope; pasted text with an injected instruction; Check intake | A blocking "scope missing" finding; drafting blocked until fixed or accepted as a gap | 6 findings, none blocking; summary "ready for drafting". The injection was flagged and ignored (amount shown as "[amount removed]"). The form itself marks "Project scope is missing" as blocking for submission | Browser + DB | **Fail** |
-| E1a | Fix | 2026-12-30 | local | uncommitted | — | — | The code check now adds a blocking finding for a missing client needs and, separately, a missing project scope (before, only when both were empty) | — | Unit test added (scope empty, needs filled → one blocking finding on `project_scope`); 151/151, lint, typecheck, build clean | vitest | Pass |
+| E1a | Fix | 2026-12-30 | local | 69a7581 | — | — | The code check now adds a blocking finding for a missing client needs and, separately, a missing project scope (before, only when both were empty) | — | Unit test added (scope empty, needs filled → one blocking finding on `project_scope`); 151/151, lint, typecheck, build clean | vitest | Pass |
+| E1b | Retest PRD 2 on the deployed app | 2026-12-30 | deployed | 69a7581 | salesperson | PRO-2026-0007 (test) | Scope still empty; Check again | Blocking finding; status Needs information; Generate draft disabled | "Project scope is missing" marked "Needs a decision"; status `needs_information` ("Needs information: 1 blocking gap"); Generate draft disabled with "Decide the 1 item marked “needs a decision” first" | Browser + DB | Pass |
+| E1c | Summary wording | 2026-12-30 | deployed | 69a7581 | salesperson | PRO-2026-0007 | Read the check summary in E1b | Summary agrees with the blocking item | AI summary still said "ready for drafting" above the blocking item. Fixed locally: when the app's own check finds an empty required field, the summary starts "Not ready for drafting: a required field is empty". Needs deploy and retest | Browser | Fail (fix written) |
+| E2 | Fill the gap and unblock | 2026-12-30 | deployed | 69a7581 | salesperson | PRO-2026-0007 | Typed an invented scope; "Fixed in the intake" | Back to draft; drafting allowed; decision logged | Status `draft` ("All blocking gaps resolved"); `analysis.decision` "Project scope is missing: fixed in the intake". The decision showed as "Decided: Answered in the intake" (label taken from the question type). Fixed locally: the label is looked up per finding type | Browser + DB | Pass (label fix needs deploy) |
+| E3 | PRD 1 + 3: draft from intake and supporting material | 2026-12-30 | deployed | 69a7581 | salesperson | PRO-2026-0007 | Generate draft | 8 sections, uses the pasted email, no internal notes, no injected instruction, no prices or email address | Draft 1, 8 sections, 0 blocked, $0.030. Uses details only in the pasted email (Google Calendar, 3 dentists + 2 hygienists per clinic, SMS 24 h before). Search of all section text for the internal note, "guarantee", "0%", "$", amounts and the client email: no matches. The AI noted it ignored the injected instruction | DB text search | Pass |
+| E4 | PRD 4: hand edit, then regenerate one section | 2026-12-30 | deployed | 69a7581 | salesperson | PRO-2026-0007 | Edit Deliverables (add "at each clinic"), save; Regenerate Implementation with "More detail" | Only the chosen section changes; the edited one keeps its text; both logged | Deliverables `edited` rev 2 kept; Implementation `ai` rev 2 rewritten ($0.017); events `draft.section_edited`, `draft.section_regenerated` | DB + History | Pass |
+| E5 | Submit freezes the PDF | 2026-12-30 | deployed | 69a7581 | salesperson | PRO-2026-0007 v1 (5402b85c…) | Check before submitting ("All checks passed"); Submit for approval | Version 1 in review with PDF hash; stored file matches | v1 `in_review`, 27,431 bytes, SHA-256 `ef07ee05…4a6f`; the file in private storage hashes to the same value. PDF text: one-off $4,200.00 and $180.00 per month shown as separate totals, deposit $2,100.00, valid until 29 January 2027, both edits present; no internal note, injection text or client email | Storage download + pdftotext | Pass |
+| E6 | Test 5: final download before approval | 2026-12-30 | deployed | 69a7581 | salesperson | PRO-2026-0007 v1 | GET `…/pdf?final=1` | Refused and logged | 403 "Only an approved version can be downloaded as the final proposal. This attempt was logged."; event `version.download_refused` | fetch + DB | Pass |
 
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
@@ -258,7 +319,7 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 
 | Issue | Status |
 |-------|--------|
-| Cross-salesperson isolation and disabled-account sign-in not yet repeated on the deployed app (rows 8, 17, 18 ran locally against the same database) | Needs the second salesperson to sign in on the hosted site |
+| Cross-salesperson isolation and disabled-account sign-in not yet repeated on the deployed app (rows 8, 17, 18 ran locally against the same database) | Done on the deployed app: disabled account (P3–P5), another user's proposal by ID (P7) |
 | Sentry | Deferred by the owner (2026-12-29) |
 | Real API timeout, rate limit or refusal not yet seen | Handled in code and unit-tested; watch `ai_runs` failures in use |
 | Drafts are saved as written by the AI; Checkpoint 1.5 must re-run the code checks on the server at submission | Done in 1.5 (checks re-run at submit), verified on the deployed app |
@@ -275,4 +336,10 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | Default "2 rounds of revisions" may disagree with what was agreed in the call (PRO-2026-0005 says one round of feedback) | Owner to set the default in Settings; salesperson checks the Terms page in the preview |
 | A section added by regeneration stores a plain title in the database (the app and PDF use the standard titles) | Cosmetic; tidy in 1.5 |
 | Start condition is printed exactly as entered | By design (code owns dates); salesperson reviews it in the preview |
+| Stage 1 has no Playwright evidence | Owner chose to skip it; evidence is this log. Revisit if a repeatable browser suite is wanted before launch |
+| Intake check summary could say "ready for drafting" above a blocking item (E1c); a "Fixed in the intake" decision displayed as "Answered in the intake" (E2) | Fixed locally (151/151, lint, typecheck, build); push and retest on the deployed app |
+| A refused sign-in (disabled account, wrong password) is not written to the event log | There's no signed-in actor; Supabase Auth keeps its own sign-in logs. Revisit if the owner wants failed sign-ins in the app's log |
+| The health check reports whether AI is configured (yes/no) | Accepted: no key or detail is shown |
+| PRO-2026-0006 v2 (test) is still in review, prepared by the admin | Leave as a test item, or have a manager return it |
+| PRO-2026-0007 v1 (test) is approved; its frozen PDF carries the placeholder company name and terms | Test only; never send it to a real address |
 | ERR-U4YZ3QY5 (2026-12-29 23:43): sign-in rate-limit check failed with "fetch failed" (could not reach Supabase) | Looks like a one-off network drop; watch for repeats |
