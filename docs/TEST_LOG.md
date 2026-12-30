@@ -240,6 +240,17 @@ cleared again afterwards; the values match the pre-test copy exactly (diffed). N
 | DF9 | Retry approval on the same screen | 2026-12-30 | deployed | 387c13b | salesperson · admin | PRO-2026-0005 v8 | Approve this version | Approved and logged | v8 `approved`, proposal Approved; `version.approved` | DB | Pass |
 | DF10 | Switch is admin only | 2026-12-30 | deployed | 387c13b | salesperson | — | Signed in as salesperson, read the header | No Admin link, so no switch | Header shows Register only (the database refusal is covered by 0010 test 7) | DOM + db:test | Pass |
 
+### Stage 1 Definition of Done — end-to-end run on the deployed app
+
+Commit b639041 (security fixes, migration 0011 applied) on https://ai-proposal-app-iota.vercel.app.
+Invented client "Copperleaf Dental Studio (invented)" on PRO-2026-0007 (test). The labelled
+placeholder company name and terms are set in Settings for this run and are cleared afterwards.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| E1 | PRD 2: blocking gap stops drafting | 2026-12-30 | deployed | b639041 | salesperson | PRO-2026-0007 (test) | Intake filled except Project scope; pasted text with an injected instruction; Check intake | A blocking "scope missing" finding; drafting blocked until fixed or accepted as a gap | 6 findings, none blocking; summary "ready for drafting". The injection was flagged and ignored (amount shown as "[amount removed]"). The form itself marks "Project scope is missing" as blocking for submission | Browser + DB | **Fail** |
+| E1a | Fix | 2026-12-30 | local | uncommitted | — | — | The code check now adds a blocking finding for a missing client needs and, separately, a missing project scope (before, only when both were empty) | — | Unit test added (scope empty, needs filled → one blocking finding on `project_scope`); 151/151, lint, typecheck, build clean | vitest | Pass |
+
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 

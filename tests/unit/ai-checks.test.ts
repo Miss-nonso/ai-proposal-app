@@ -129,7 +129,20 @@ describe("analysis findings", () => {
   it("skips the AI when the intake is too thin and reports blocking gaps", () => {
     const r = codeFindings({ company_name: "", contact_name: "", client_needs: "", project_scope: "", recommended_services: "", deliverables: "" });
     expect(r.enoughForAi).toBe(false);
-    expect(r.findings.filter((f) => f.blocking)).toHaveLength(2);
+    expect(r.findings.filter((f) => f.blocking)).toHaveLength(3);
+  });
+
+  it("blocks on a missing project scope even when the client needs are filled in", () => {
+    const r = codeFindings({
+      company_name: "Invented Co",
+      contact_name: "Ada",
+      client_needs: "They need an online booking system for two clinics with reminders.",
+      project_scope: "  ",
+      recommended_services: "Booking setup",
+      deliverables: "Configured booking system",
+    });
+    expect(r.enoughForAi).toBe(true);
+    expect(r.findings.filter((f) => f.blocking).map((f) => f.field)).toEqual(["project_scope"]);
   });
 
   it("applies blocking rules: only missing info blocks on the AI's say; mismatches and conflicts always need a decision", () => {

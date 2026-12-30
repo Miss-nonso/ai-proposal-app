@@ -354,8 +354,12 @@ export function codeFindings(intake: {
   if (empty(intake.company_name)) {
     f.push({ ...base, kind: "missing", blocking: true, field: "company_name", title: "Client company name is missing", detail: "The proposal is addressed to the company. Add its name." });
   }
-  if (empty(intake.client_needs) && empty(intake.project_scope)) {
-    f.push({ ...base, kind: "missing", blocking: true, field: "client_needs", title: "No client needs or project scope", detail: "Describe what the client needs or what the project covers; the proposal can't be written without it." });
+  // Each is required before submission, so a draft written without one would have to be redone.
+  if (empty(intake.client_needs)) {
+    f.push({ ...base, kind: "missing", blocking: true, field: "client_needs", title: "Client needs are missing", detail: "Describe what the client needs; the proposal can't be written without it." });
+  }
+  if (empty(intake.project_scope)) {
+    f.push({ ...base, kind: "missing", blocking: true, field: "project_scope", title: "Project scope is missing", detail: "Describe what the project covers and what it leaves out; the scope section can't be written without it." });
   }
   if (empty(intake.recommended_services) && empty(intake.deliverables)) {
     f.push({ ...base, kind: "missing", blocking: false, field: "deliverables", title: "No services or deliverables listed", detail: "The deliverables section will be thin without them." });
