@@ -316,6 +316,36 @@ placeholder company name and terms are set in Settings for this run and are clea
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 
+## Stage 2
+
+Owner decision 2026-12-30: email goes over SMTP from one business mailbox (Gmail) instead of Resend. SMTP only
+confirms that the mail server **accepted** a message; there are no delivery or bounce events. See DECISIONS.md
+rows 20 and 26 and the revised Stage 2 plan.
+
+### Checkpoint 2.1 — Verified sending (SMTP)
+
+Commit 62f5bcf on https://ai-proposal-app-iota.vercel.app, migration `0012_sending.sql` applied 2026-12-30.
+Invented client "Brightwater Tutoring Centre (invented)" on PRO-2026-0008 (test). The labelled placeholder
+company name and terms were set for the run and cleared afterwards (diffed: identical). Recipient addresses
+are the owner's own inboxes on the test-mode allow-list; they are not written here.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| S1 | Database rules for sending | 2026-12-30 | local + shared DB (rolled back) | 62f5bcf | — | — | `tests/db/0012_sending.test.sql`; every earlier DB test re-run with 0012 | Writes only via functions; refusals returned and logged (another salesperson, changed file, expired, recipient changed, not allow-listed, test proposal with test mode off); one row per version + recipient; repeat requests return the first send; failed → retry as attempt 2; accepted is final; unconfirmed never restarted; test mode admin-only, validated, logged, allow-list hidden from non-admins | 7/7 pass; all earlier DB tests pass with 0012 (103 checks) | db:test | Pass |
+| S2 | Code checks | 2026-12-30 | local | 62f5bcf | — | — | `npm test`, lint, typecheck, build | Clean | 158/158 (new: header injection, Message-ID domain, SMTP error sorting); lint, typecheck, build clean | CLI | Pass |
+| S3 | Migration and mail server sign-in | 2026-12-30 | shared DB · deployed | 62f5bcf | admin | — | `npm run db:migrate`; SMTP sign-in check (connects and authenticates, sends nothing); Admin → Settings | 0012 applied; sign-in accepted; deployed app sees its SMTP settings | Applied; db:test exit 0; Gmail sign-in OK, from-address = mailbox; card "Sending is set up: emails go out from <mailbox> over SMTP" | CLI + browser | Pass |
+| S4 | Prepare a version to send | 2026-12-30 | deployed | 62f5bcf | salesperson | PRO-2026-0008 v1 (7adc8d39…) | New test proposal; intake (owner typed the client email); Check intake; Generate draft; Check before submitting; Submit | v1 in review with a hash; draft has no internal note, prices or email | 4 findings, 0 blocking; 7 sections, text search clean; v1 `in_review`, SHA-256 `e15b9e12…7135`; $0.037 | Browser + DB | Pass |
+| S5 | Test 5: send before approval | 2026-12-30 | deployed | 62f5bcf | salesperson | PRO-2026-0008 v1 | Called `start_delivery` with the salesperson's own session while v1 was in review | Refused and logged; nothing recorded | "Version 1 is in review, not approved. Only an approved version can be sent."; event `delivery.refused` (reason `not_approved`); 0 delivery rows | API + DB | Pass |
+| S6 | Approve | 2026-12-30 | deployed | 62f5bcf | admin | PRO-2026-0008 v1 | Approve this version | Approved | v1 `approved` | DB | Pass |
+| S7 | Test 5: recipient not on the allow-list | 2026-12-30 | deployed | 62f5bcf | admin (manager rights) | PRO-2026-0008 v1 | Confirm screen (shows recipient, reply-to, "[TEST]" subject, $2,500.00 one-off, valid until 29 Jan 2027, PDF name + hash, reference, test banner); tick; Send now (pressed by the owner) | Refused and logged; nothing sent | "Test mode is on (or this is a test proposal): email can only go to addresses on the allow-list…"; event `delivery.refused` (reason `not_allowed`); 0 delivery rows | Browser + DB | Pass |
+| S8 | Send the approved version | 2026-12-30 | deployed | 62f5bcf | admin | PRO-2026-0008 v1 | Client email added to the allow-list (owner); Send now | Recorded before sending; mail server accepts; logged | "Sent: the mail server accepted the email to … (test mode)"; row `accepted_by_provider`, attempt 1, subject "[TEST] Proposal for Brightwater Tutoring Centre (invented)", PDF hash `e15b9e12…7135`, Message-ID `<f895cbb6-….1@gmail.com>`, reply "250 2.0.0 OK … gsmtp"; events `delivery.started` 19:39:39 then `delivery.accepted` 19:39:40 UTC; proposal status Sent | Browser + DB | Pass |
+| S9 | Asking to send again | 2026-12-30 | deployed | 62f5bcf | admin | PRO-2026-0008 v1 | Three `start_delivery` calls at the same moment after the send | The existing send returned; no second email | All three returned `already` with the same delivery ID; still one row | API + DB | Pass |
+| S10 | PRD test 6: the received email | 2026-12-30 | owner's inbox | 62f5bcf | owner | PRO-2026-0008 v1 | Owner confirmed arrival and saved the attachment; hashed it | Same file as approved | Arrived (owner). Attachment `PRO-2026-0008-v1.pdf`, 25,675 bytes, SHA-256 `e15b9e121c6291222b14abbc1baf08d077d785a1b0f56898b8d2675c86617135` = approved version. PDF text: no internal note; the only address is the salesperson's in the signature | sha256sum + pdftotext | Pass |
+| C2 | Clean-up | 2026-12-30 | deployed | 62f5bcf | admin | — | Cleared placeholder company name and terms; checked the failure switch | Identical to the pre-test copy; switch off | diff identical; switch off. Test mode stays on with the owner's addresses on the allow-list | DB diff | Pass |
+
+Not yet run live for 2.1 (covered by DB tests S1): refusal for an expired, superseded or recipient-changed version,
+and a double-click *before* the first send. These run with the Stage 2 Definition of Done.
+
 ## Open issues
 
 | Issue | Status |
@@ -343,4 +373,6 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | The health check reports whether AI is configured (yes/no) | Accepted: no key or detail is shown |
 | PRO-2026-0006 v2 (test) is still in review, prepared by the admin | Leave as a test item, or have a manager return it |
 | PRO-2026-0007 v1 (test) is approved; its frozen PDF carries the placeholder company name and terms | Test only; never send it to a real address |
+| Gmail may replace the app's Message-ID with its own | Not checked yet: compare the received message's headers with the delivery row. The subject and X-Delivery-Id header also identify the send in the Sent folder |
+| Owner's local `.env` had a second, blank `EMAIL_FROM` line (from the template) that overrode the real one | Fixed locally (blank line removed, backup kept outside the repo) |
 | ERR-U4YZ3QY5 (2026-12-29 23:43): sign-in rate-limit check failed with "fetch failed" (could not reach Supabase) | Looks like a one-off network drop; watch for repeats |
