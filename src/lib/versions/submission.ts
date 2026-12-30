@@ -98,7 +98,16 @@ async function gather(supabase: UserClient, user: CurrentUser, proposalId: strin
   // Settings every proposal prints.
   const { data: settingRows, error: sErr } = await supabase.from("app_settings").select("key, value");
   if (sErr) throw sErr;
-  const settings = snapshotFromRows(settingRows ?? []);
+  // The rate card is hidden from salespeople by row-level security. The
+  // proposal was loaded as this user above, so read it with the service client
+  // for the price warnings only (their messages don't print the limits).
+  const { data: rateRow, error: rErr } = await createServiceClient()
+    .from("app_settings")
+    .select("key, value")
+    .eq("key", "rate_card")
+    .maybeSingle();
+  if (rErr) throw rErr;
+  const settings = snapshotFromRows([...(settingRows ?? []).filter((r) => r.key !== "rate_card"), ...(rateRow ? [rateRow] : [])]);
   for (const m of missingRequiredSettings(settings)) {
     blockers.push({ where: "Settings", message: `${m} is not set. Ask an admin to fill it in under Admin → Settings.` });
   }
@@ -279,7 +288,8 @@ export async function submitForApproval(
           intake: frozenIntake,
           line_items: proposal.lineItems,
           sections: g.sections.map((s) => ({ key: s.key, title: SECTION_TITLES[s.key], blocks: s.blocks, sources: s.sources, origin: s.origin })),
-          settings: { ...settings },
+          // The rate card is not frozen: salespeople can read their versions.
+          settings: { profile: settings.profile, terms: settings.terms, timeZone: settings.timeZone, selfApproval: settings.selfApproval },
           doc: docWithoutLogo,
           logo_path: settings.profile.logo_path,
           owner: { name: owner.full_name, title: owner.job_title, email: owner.email },

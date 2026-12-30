@@ -72,7 +72,8 @@ export function priceWarnings(intake: Pick<Intake, "pricing_type">, lines: LineI
         const per = rc.unit.trim() ? ` per ${rc.unit.trim()}` : "";
         out.push({
           kind: "below_rate_card",
-          message: `“${line.description.trim()}” is priced at ${usd(line.unit_price_cents!)}${line.unit.trim() ? ` per ${line.unit.trim()}` : ""}, below the rate card minimum of ${usd(rc.min_unit_price_cents)}${per} for ${rc.service.trim()}.`,
+          // The minimum itself isn't printed: salespeople see this message too.
+          message: `“${line.description.trim()}” is priced at ${usd(line.unit_price_cents!)}${line.unit.trim() ? ` per ${line.unit.trim()}` : ""}, below the rate card minimum${per} for ${rc.service.trim()}.`,
         });
       }
       break;
@@ -86,7 +87,7 @@ export function priceWarnings(intake: Pick<Intake, "pricing_type">, lines: LineI
       const bps = Number((BigInt(t.discountCents) * 10_000n) / BigInt(t.subtotalCents));
       out.push({
         kind: "discount_limit",
-        message: `The discount on ${BILLING_LABELS[t.billing].toLowerCase()} items is ${usd(t.discountCents)} (${bpsText(bps)} of ${usd(t.subtotalCents)}), above the ${bpsText(rateCard.max_discount_bps)} limit.`,
+        message: `The discount on ${BILLING_LABELS[t.billing].toLowerCase()} items is ${usd(t.discountCents)} (${bpsText(bps)} of ${usd(t.subtotalCents)}), above the allowed discount limit.`,
       });
     }
   }

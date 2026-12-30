@@ -33,7 +33,9 @@ describe("price warnings", () => {
   it("warns when a matching line is below the rate card minimum (units must match)", () => {
     const w = priceWarnings({ pricing_type: "fixed" }, [item("Consulting days", 60_000, { unit: "days" }), item("Consulting", 50_000, { unit: "hour" })], rateCard);
     expect(w).toHaveLength(1);
-    expect(w[0].message).toMatch(/\$600\.00 per days, below the rate card minimum of \$800\.00 per day for Consulting/);
+    expect(w[0].message).toMatch(/\$600\.00 per days, below the rate card minimum per day for Consulting/);
+    // Salespeople see this message, and they may not read the rate card.
+    expect(w[0].message).not.toContain("800");
   });
 
   it("warns when a discount is above the limit, per billing type, in integers", () => {
@@ -41,7 +43,11 @@ describe("price warnings", () => {
     expect(ok).toHaveLength(0); // exactly 15% is allowed
     const over = priceWarnings({ pricing_type: "fixed" }, [item("Build", 100_000), item("Loyalty", 15_001, { kind: "discount" })], rateCard);
     expect(over.map((x) => x.kind)).toEqual(["discount_limit"]);
-    expect(over[0].message).toMatch(/above the 15% limit/);
+    expect(over[0].message).toMatch(/above the allowed discount limit/);
+    // The limit itself (15%) isn't printed; the actual discount (20%) is.
+    const far = priceWarnings({ pricing_type: "fixed" }, [item("Build", 100_000), item("Loyalty", 20_000, { kind: "discount" })], rateCard);
+    expect(far[0].message).toMatch(/20(\.0+)?% of/);
+    expect(far[0].message).not.toMatch(/15(\.0+)?%/);
   });
 });
 

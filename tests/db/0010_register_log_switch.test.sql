@@ -105,7 +105,7 @@ do $$
 declare v_id bigint;
 begin
   perform pg_temp.act_as('00000000-0000-4000-8000-0000000a1004');
-  v_id := public.log_event('test.ten', 'Admin test entry');
+  v_id := public.log_auth_event('signed_in');
   begin
     update public.events set summary = 'changed' where id = v_id;
     raise exception 'FAIL: admin updated the event log';
@@ -122,7 +122,7 @@ begin
     raise exception 'FAIL: the event log was truncated';
   exception when insufficient_privilege then null;
   end;
-  if (select summary from public.events where id = v_id) <> 'Admin test entry' then
+  if (select summary from public.events where id = v_id) <> 'Signed in' then
     raise exception 'FAIL: the entry changed';
   end if;
   raise notice 'PASS: event log refuses update and delete from an admin, and truncate from the owner';

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { lookupCurrentUser } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
 import { createUserClient } from "@/lib/supabase/server";
 
@@ -17,11 +18,7 @@ async function signOutAndRedirect(request: NextRequest, reason: string) {
 
   if (userId) {
     t = Date.now();
-    const { error: logError } = await supabase.rpc("log_event", {
-      p_event_type: "auth.signed_out",
-      p_summary: safeReason === "disabled" ? "Signed out (account disabled)" : "Signed out",
-      p_details: {},
-    });
+    const { error: logError } = await supabase.rpc("log_auth_event", { p_kind: "signed_out" });
     timings.logEvent = Date.now() - t;
     // A disabled account cannot write to the log (by design); that is expected.
     if (logError && safeReason !== "disabled") {
@@ -55,8 +52,18 @@ export async function POST(request: NextRequest) {
   return signOutAndRedirect(request, "signed_out");
 }
 
-/** Used when the server finds a disabled account mid-session. */
+/**
+ * Used when the server finds a disabled account mid-session. A link from
+ * another site can't sign an active user out: GET only works for an account
+ * that really is disabled (or already signed out).
+ */
 export async function GET(request: NextRequest) {
-  const reason = request.nextUrl.searchParams.get("reason") ?? "signed_out";
-  return signOutAndRedirect(request, reason);
+  const current = await lookupCurrentUser();
+  if (current.status === "ok") {
+    const home = request.nextUrl.clone();
+    home.pathname = "/";
+    home.search = "";
+    return NextResponse.redirect(home, { status: 303 });
+  }
+  return signOutAndRedirect(request, current.status === "disabled" ? "disabled" : "signed_out");
 }

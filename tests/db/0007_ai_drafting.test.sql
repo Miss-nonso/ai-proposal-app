@@ -121,14 +121,14 @@ begin
   select * into v_d from public.save_draft(v_p, v_run, v_a,
     '[{"key":"introduction","title":"Introduction","blocks":[{"type":"paragraph","text":"Hello"}],
        "flags":[{"severity":"review","kind":"number","text":"8"}]},
-      {"key":"scope","title":"Scope","blocks":[],"flags":[{"severity":"blocked","kind":"money","text":"$5"}]}]'::jsonb);
+      {"key":"scope","title":"Scope","blocks":[{"type":"paragraph","text":"Scope"}],"flags":[{"severity":"blocked","kind":"money","text":"$5"}]}]'::jsonb);
   if v_d.number <> 1 then raise exception 'FAIL: first draft numbered %', v_d.number; end if;
   if (select blocked_flags from public.drafts where id = v_d.id) <> 1
      or (select review_flags from public.drafts where id = v_d.id) <> 1 then
     raise exception 'FAIL: flag counts wrong';
   end if;
   begin
-    perform public.save_draft(v_p, v_run, v_a, '[{"key":"scope","title":"Scope","blocks":[]}]'::jsonb);
+    perform public.save_draft(v_p, v_run, v_a, '[{"key":"scope","title":"Scope","blocks":[{"type":"paragraph","text":"Scope"}]}]'::jsonb);
     raise exception 'FAIL: one AI run saved twice';
   exception when insufficient_privilege then null;
   end;

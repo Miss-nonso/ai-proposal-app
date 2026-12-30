@@ -98,6 +98,9 @@ export function rpcFailure(error: PostgrestError, settings: AiSettings | null): 
         message: `Today’s AI spending limit (${formatMicroUsd(settings?.daily_spend_cap_micro_usd ?? 3_000_000)}) is reached. It resets at midnight, business time.`,
       };
     case "PX429": {
+      if (error.message === "busy") {
+        return { ok: false, message: "Another AI task of yours is still running. Wait for it to finish, then try again." };
+      }
       const n = error.message.split(":")[1];
       return { ok: false, message: `This proposal reached today’s limit${n ? ` of ${n}` : ""} for this AI action. It resets at midnight, business time.` };
     }
@@ -340,7 +343,12 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
       p_proposal_id: proposalId,
       p_run_id: runId,
       p_analysis_id: analysisId,
-      p_sections: checked.sections.map((sec) => ({ ...sec, basis })),
+      // The database accepts at most 60 flags per section; keep the blocking ones first.
+      p_sections: checked.sections.map((sec) => ({
+        ...sec,
+        flags: [...sec.flags].sort((a, b) => Number(b.severity === "blocked") - Number(a.severity === "blocked")).slice(0, 60),
+        basis,
+      })),
       p_notes: notes,
     });
     if (sErr) return rpcFailure(sErr, settings) ?? (await fail(sErr, "ai.draft.save", userId, proposalId));

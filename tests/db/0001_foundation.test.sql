@@ -96,11 +96,17 @@ end $$;
 do $$
 declare v_id bigint;
 begin
-  v_id := public.log_event('test.salesperson_action', 'Salesperson did something');
-  if not exists (select 1 from public.events where id = v_id and actor_id = auth.uid()) then
-    raise exception 'FAIL: log_event did not record the actor';
+  v_id := public.log_auth_event('signed_in');
+  if not exists (select 1 from public.events where id = v_id and actor_id = auth.uid() and event_type = 'auth.signed_in') then
+    raise exception 'FAIL: sign-in log entry did not record the actor';
   end if;
-  raise notice 'PASS: log_event records the signed-in actor, and they can read their own entry';
+  raise notice 'PASS: the sign-in log entry records the signed-in actor, and they can read their own entry';
+  begin
+    perform public.log_event('version.approved', 'Forged entry');
+    raise exception 'FAIL: a signed-in user called log_event directly';
+  exception when insufficient_privilege then
+    raise notice 'PASS: signed-in users cannot write arbitrary log entries';
+  end;
 end $$;
 
 -- ---------------------------------------------------------------- disabled user
@@ -114,7 +120,7 @@ do $$ begin
   raise notice 'PASS: disabled user can read nothing and holds no role';
 
   begin
-    perform public.log_event('test.disabled', 'Should fail');
+    perform public.log_auth_event('signed_in');
     raise exception 'FAIL: disabled user could write to the log';
   exception when insufficient_privilege then
     raise notice 'PASS: disabled user cannot write to the log';
@@ -131,7 +137,7 @@ do $$ begin
   if (select count(*) from public.errors) <> 0 and not public.has_role('admin') then
     raise exception 'FAIL: manager can read errors';
   end if;
-  if not exists (select 1 from public.events where event_type = 'test.salesperson_action') then
+  if not exists (select 1 from public.events where event_type = 'auth.signed_in' and actor_id = '00000000-0000-4000-8000-00000000a002') then
     raise exception 'FAIL: manager cannot read the event log';
   end if;
   raise notice 'PASS: manager sees all profiles and the event log, but not the error table';
@@ -175,8 +181,8 @@ do $$ begin
   perform public.admin_set_failure_switch('{logging}', 5);
   if not public.failure_active('logging') then raise exception 'FAIL: failure switch not active'; end if;
   begin
-    perform public.log_event('test.should_fail', 'Logging is switched to fail');
-    raise exception 'FAIL: log_event succeeded while logging failure is on';
+    perform public.log_auth_event('signed_out');
+    raise exception 'FAIL: logging succeeded while logging failure is on';
   exception when sqlstate 'P0001' then
     raise notice 'PASS: forced logging failure makes log_event fail (so the action fails too)';
   end;
@@ -206,13 +212,13 @@ end $$;
 reset role;
 do $$ begin
   begin
-    update public.events set summary = 'tampered' where event_type = 'test.salesperson_action';
+    update public.events set summary = 'tampered' where event_type = 'auth.signed_in' and actor_id = '00000000-0000-4000-8000-00000000a002';
     raise exception 'FAIL: event updated';
   exception when insufficient_privilege then
     raise notice 'PASS: event log rejects updates, even for the database owner';
   end;
   begin
-    delete from public.events where event_type = 'test.salesperson_action';
+    delete from public.events where event_type = 'auth.signed_in' and actor_id = '00000000-0000-4000-8000-00000000a002';
     raise exception 'FAIL: event deleted';
   exception when insufficient_privilege then
     raise notice 'PASS: event log rejects deletes, even for the database owner';

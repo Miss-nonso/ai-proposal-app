@@ -26,11 +26,16 @@ grant all on t to authenticated;
 
 -- A proposal with a code-only analysis and a saved draft, owned by p_owner.
 create or replace function pg_temp.make_proposal(p_owner uuid, p_key text) returns void language plpgsql as $$
-declare v_p uuid; v_a uuid; v_run uuid;
+declare v_p uuid; v_a uuid; v_run uuid; v_ar uuid;
 begin
   perform pg_temp.act_as(p_owner);
   select id into v_p from public.create_proposal(true);
-  v_a := public.save_analysis(v_p, null, 1, 'Test', '[]'::jsonb);
+  -- A real (finished) intake-check run, as the app does it.
+  v_ar := public.ai_reserve_run(v_p, 'analysis', 'claude-sonnet-5-5', 50000, 1);
+  perform set_config('role', 'postgres', true);
+  perform public.ai_finish_run(v_ar, 'succeeded', 'claude-sonnet-5-5', 100, 100, 0, 0, 1000, 500, 'end_turn', null, null);
+  perform set_config('role', 'authenticated', true);
+  v_a := public.save_analysis(v_p, v_ar, 1, 'Test', '[]'::jsonb);
   v_run := public.ai_reserve_run(v_p, 'draft', 'claude-sonnet-5-5', 200000, 1);
   perform set_config('role', 'postgres', true);
   perform public.ai_finish_run(v_run, 'succeeded', 'claude-sonnet-5-5', 1000, 2000, 0, 0, 22000, 1500, 'end_turn', null, null);
@@ -145,7 +150,7 @@ end $$;
 
 -- 3. While in review nothing can be edited or submitted again; versions are frozen even for the database owner.
 do $$
-declare v_d uuid := public.latest_draft_id((select v::uuid from t where k = 'p1'));
+declare v_d uuid := (select d.id from public.drafts d where d.proposal_id = (select v::uuid from t where k = 'p1') order by d.number desc limit 1);
 begin
   begin
     perform public.edit_draft_section(v_d, 'introduction', 1, 'Introduction', '[{"type":"paragraph","text":"Sneaky"}]', '[]', '{}');
@@ -305,7 +310,7 @@ declare v_id uuid := public.submit_version((select v::uuid from t where k = 'b3'
 begin
   insert into t values ('v3', v_id::text);
   if public.withdraw_version(v_id) <> 'withdrawn' then raise exception 'FAIL: withdraw'; end if;
-  perform public.edit_draft_section(public.latest_draft_id((select v::uuid from t where k = 'p1')), 'introduction', 1,
+  perform public.edit_draft_section((select d.id from public.drafts d where d.proposal_id = (select v::uuid from t where k = 'p1') order by d.number desc limit 1), 'introduction', 1,
     'Introduction', '[{"type":"paragraph","text":"Edited after withdrawing"}]', '[]', '{}');
 end $$;
 select pg_temp.act_as('00000000-0000-4000-8000-00000000f003') \gset ignored_

@@ -1,8 +1,9 @@
 import { Document, Page, Text, renderToBuffer } from "@react-pdf/renderer";
+import { readFileSync } from "node:fs";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { detectType, extractAttachment } from "@/lib/attachments/extract";
-import { describeRejectedType, findSensitiveTerms, mimeForFileName } from "@/lib/attachments/rules";
+import { describeRejectedType, findSensitiveTerms, MAX_PDF_PAGES, mimeForFileName } from "@/lib/attachments/rules";
 import { registerPdfFonts } from "@/pdf/fonts";
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -89,6 +90,21 @@ describe("extractAttachment", () => {
     const r = await extractAttachment("broken.pdf", enc("%PDF-1.7\nthis is not really a pdf"));
     expect(r.status).toBe("not_read");
   });
+
+  it("reports a password-protected PDF as not read, with the reason", async () => {
+    const bytes = new Uint8Array(readFileSync(new URL("../fixtures/password-protected.pdf", import.meta.url)));
+    const r = await extractAttachment("locked.pdf", bytes);
+    expect(r.status).toBe("not_read");
+    expect(r.reason).toMatch(/password-protected/);
+    expect(r.text).toBeNull();
+  }, 30_000);
+
+  it("refuses a PDF over the page limit instead of reading part of it", async () => {
+    const r = await extractAttachment("long.pdf", await pdfWith(Array.from({ length: MAX_PDF_PAGES + 1 }, (_, i) => `Page ${i + 1}`)));
+    expect(r.status).toBe("not_read");
+    expect(r.reason).toMatch(new RegExp(`${MAX_PDF_PAGES + 1} pages; the limit is ${MAX_PDF_PAGES}`));
+    expect(r.text).toBeNull();
+  }, 60_000);
 
   it("reads a Word document", async () => {
     const r = await extractAttachment("brief.docx", await docxWith("Scope: invented ordering website for a bakery."));

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { reportError } from "@/lib/errors";
 import { allowRequest, RATE_LIMITS } from "@/lib/rate-limit";
 import { createUserClient } from "@/lib/supabase/server";
+import { safeNextPath } from "@/lib/auth/next-path";
 
 export type LoginState = {
   error?: string;
@@ -22,11 +23,6 @@ const loginSchema = z.object({
 });
 
 /** Only allow redirects to a path inside this app. */
-function safeNextPath(next: string | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
-  if (next.startsWith("/login") || next.startsWith("/auth/")) return "/";
-  return next;
-}
 
 export async function signIn(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const parsed = loginSchema.safeParse({
@@ -110,11 +106,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 
   // Best effort: a failed sign-in log entry does not lock the user out,
   // but it is recorded as an error so it can be investigated.
-  const { error: logError } = await supabase.rpc("log_event", {
-    p_event_type: "auth.signed_in",
-    p_summary: "Signed in",
-    p_details: {},
-  });
+  const { error: logError } = await supabase.rpc("log_auth_event", { p_kind: "signed_in" });
   if (logError) {
     await reportError(logError, { area: "auth.log_sign_in", userId: data.user.id, path: "/login" });
   }

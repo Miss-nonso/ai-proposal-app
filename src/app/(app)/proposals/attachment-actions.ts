@@ -133,12 +133,7 @@ export async function finalizeUpload(attachmentId: string): Promise<{ ok: true; 
     .eq("id", attachmentId);
   if (updErr) return fail(updErr, "attachment.finalize.save", current.user.id, `/proposals/${att.proposal_id}`);
 
-  await current.supabase.rpc("log_event", {
-    p_event_type: "attachment.added",
-    p_summary: `${att.file_name} added (${result.status.replace("_", " ")}${result.reason ? `: ${result.reason}` : ""})`,
-    p_details: { attachment_id: attachmentId, status: result.status, sha256: result.sha256 },
-    p_proposal_id: att.proposal_id,
-  });
+  await current.supabase.rpc("log_attachment_added", { p_attachment_id: attachmentId });
 
   return { ok: true, status: result.status };
 }
@@ -185,12 +180,7 @@ export async function addPastedText(input: unknown): Promise<{ ok: true } | Fail
     .eq("id", attachmentId);
   if (updErr) return fail(updErr, "attachment.paste.save", current.user.id, `/proposals/${proposalId}`);
 
-  await current.supabase.rpc("log_event", {
-    p_event_type: "attachment.added",
-    p_summary: `Pasted text “${title}” added`,
-    p_details: { attachment_id: attachmentId },
-    p_proposal_id: proposalId,
-  });
+  await current.supabase.rpc("log_attachment_added", { p_attachment_id: attachmentId });
   return { ok: true };
 }
 

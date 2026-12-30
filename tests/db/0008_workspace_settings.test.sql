@@ -110,9 +110,14 @@ end $$;
 
 -- Set up a draft: code-only analysis, one finished draft run.
 do $$
-declare v_p uuid := (select v::uuid from t where k = 'proposal'); v_a uuid; v_run uuid;
+declare v_p uuid := (select v::uuid from t where k = 'proposal'); v_a uuid; v_run uuid; v_ar uuid;
 begin
-  v_a := public.save_analysis(v_p, null, 1, 'Test', '[]'::jsonb);
+  -- A real (finished) intake-check run, as the app does it.
+  v_ar := public.ai_reserve_run(v_p, 'analysis', 'claude-sonnet-5-5', 50000, 1);
+  perform set_config('role', 'postgres', true);
+  perform public.ai_finish_run(v_ar, 'succeeded', 'claude-sonnet-5-5', 100, 100, 0, 0, 1000, 500, 'end_turn', null, null);
+  perform set_config('role', 'authenticated', true);
+  v_a := public.save_analysis(v_p, v_ar, 1, 'Test', '[]'::jsonb);
   insert into t values ('analysis', v_a::text);
   v_run := public.ai_reserve_run(v_p, 'draft', 'claude-sonnet-5-5', 200000, 1);
   insert into t values ('draft_run', v_run::text);
@@ -177,7 +182,8 @@ begin
   begin
     perform public.ai_reserve_run(v_p, 'section', 'claude-sonnet-5-5', 50000, 1);
     raise exception 'FAIL: third section regeneration today was allowed (limit 2)';
-  exception when sqlstate 'PX429' then null;
+  exception when sqlstate 'PX429' then
+    if sqlerrm not like 'limit:%' then raise; end if;
   end;
   raise notice 'PASS: the per-proposal daily limit for section regeneration is enforced';
 end $$;
