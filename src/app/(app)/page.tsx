@@ -20,6 +20,8 @@ import { createProposal } from "./proposals/actions";
 
 const ERRORS: Record<string, string> = {
   create_failed: "The proposal could not be created. Try again.",
+  create_failed_simulated:
+    "The proposal could not be created because the failure switch is on (testing) and the action could not be logged. Nothing changed. Try again once it’s off.",
   not_salesperson: "Only salespeople can create proposals.",
 };
 

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { hasRole, lookupCurrentUser, lookupSession } from "@/lib/auth";
-import { reportError } from "@/lib/errors";
+import { isSimulatedFailure, reportError } from "@/lib/errors";
 import { saveIntakeSchema } from "@/lib/intake/schema";
 import type { DuplicateSummary } from "@/lib/intake/validate";
 
@@ -29,7 +29,8 @@ export async function createProposal(formData: FormData) {
       userId: current.user.id,
       path: "/proposals/new",
     });
-    redirect(`/?error=create_failed&ref=${reported.reference}`);
+    const key = isSimulatedFailure(error) ? "create_failed_simulated" : "create_failed";
+    redirect(`/?error=${key}&ref=${reported.reference}`);
   }
   redirect(`/proposals/${data[0].id}`);
 }

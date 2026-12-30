@@ -215,6 +215,30 @@ before calling the model (`ai_runs` count unchanged at 12).
 | F10 | Retry approval on the same screen | 2026-12-30 | local | b74ccd2+ | salesperson · admin | PRO-2026-0005 v7 | Approve this version | Approved | v7 approved; proposal Approved | DB | Pass |
 | F11 | Switch is admin only | 2026-12-30 | local | b74ccd2+ | salesperson | — | GET /admin as salesperson | No switch controls | Page has no failure-switch form; DB refuses non-admins (0010 test 7) | fetch + db:test | Pass |
 
+### Checkpoint 1.6 on the deployed app
+
+Commit 387c13b on https://ai-proposal-app-iota.vercel.app. One browser, accounts taken in turn.
+The same labelled placeholder company name and terms were set through admin Settings and
+cleared again afterwards; the values match the pre-test copy exactly (diffed). No AI calls:
+`ai_runs` stayed at 12. The failure switch was used for at most 5 minutes at a time and is off.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| DR1 | Register and filters | 2026-12-30 | deployed | 387c13b | salesperson · admin | all 6 | Open Register; same filter set as R2 | Same rows as local | Same results as R2; live DOM 6 rows × 7 cells | fetch + DOM | Pass |
+| DR2 | History per proposal | 2026-12-30 | deployed | 387c13b | salesperson · admin | PRO-2026-0005 | Open proposal → History | Every event, newest first | 51 entries; the failed local reopen (F2) left no entry | Browser | Pass |
+| DR3 | Salesperson sees only their own | 2026-12-30 | deployed | 387c13b | salesperson | — | Open Register | Own proposals only; no owner filter | "2 of 2 proposals": PRO-2026-0005 and 0003; no owner filter | DOM | Pass |
+| DF1 | Switch on, banner, logged | 2026-12-30 | deployed | 387c13b | salesperson · admin | — | Event logging, 5 min → Turn on | Red banner; logged; expiry set | "Event logging will fail on purpose until 17:46"; `admin.failure_switch` "turned on: logging" | Browser + DB | Pass |
+| DF2 | Logging failure aborts New proposal | 2026-12-30 | deployed | 387c13b | salesperson · admin | — | Tick Test proposal; New proposal | Message, reference; no proposal | "The proposal could not be created. Try again. (reference ERR-8TRZJGRZ)"; proposals still 6; error row `proposal.create` "Simulated failure: event logging". The message didn't say why → fixed (DF2a) | Browser + DB | Pass (wording fixed after the run) |
+| DF2a | Retest: specific message for New proposal | 2026-12-30 | local | 387c13b+ | salesperson · admin | — | Logging on, 2 min; New proposal; Turn off now | Says the switch is on and nothing changed | "The proposal could not be created because the failure switch is on (testing) and the action could not be logged. Nothing changed. Try again once it’s off. (reference ERR-GZBT5FJR)"; proposals still 6 | Browser + DB | Pass (not yet deployed) |
+| DF3 | AI failure | 2026-12-30 | deployed | 387c13b | salesperson · admin | PRO-2026-0006 (test) | Switch to AI + PDF, 5 min; AI Check again | Message, reference, no charge | "AI generation failed because the failure switch is on (testing). Nothing was saved or charged… (reference ERR-RWCWDV5M)"; `ai_runs` 12; error row `ai.analysis.reserve` | Browser + DB | Pass |
+| DF4 | PDF failure (preview) | 2026-12-30 | deployed | 387c13b | salesperson · admin | PRO-2026-0006 | GET preview | 500 text with message and reference | "The PDF could not be created because the failure switch is on (testing). Nothing was submitted or changed…" Reference ERR-25F32UVW | fetch | Pass |
+| DF5 | Turn off, retry | 2026-12-30 | deployed | 387c13b | salesperson · admin | PRO-2026-0006 | Turn off now; GET preview | Off and logged; preview works | "turned off" logged; 200 `application/pdf`, 28,008 bytes | DB + fetch | Pass |
+| DF6 | Reopen and submit after the tests | 2026-12-30 | deployed | 387c13b | salesperson | PRO-2026-0005 v8 | Reopen v7; Check, tick, Submit | v7 superseded; v8 in review with PDF hash | "Version 8 submitted for approval…"; v8 `in_review`, hash `23af222e…` | Browser + DB | Pass |
+| DF7 | Approval failure | 2026-12-30 | deployed | 387c13b | salesperson · admin | PRO-2026-0005 v8 | Approval on, 2 min; Approve this version | Message, reference; still in review | "The decision could not be saved… Nothing changed… (reference ERR-WV8NZWB9)"; v8 `in_review`; error row `version.decide` | Browser + DB | Pass |
+| DF8 | Switch turns itself off | 2026-12-30 | deployed | 387c13b | — | — | Leave it until expiry (16:53:25 UTC) | Inactive at expiry with no action; banner disappears | `failure_active('approval')` false at 16:53:27 UTC, no turn-off; banner gone without reload | DB + DOM | Pass |
+| DF9 | Retry approval on the same screen | 2026-12-30 | deployed | 387c13b | salesperson · admin | PRO-2026-0005 v8 | Approve this version | Approved and logged | v8 `approved`, proposal Approved; `version.approved` | DB | Pass |
+| DF10 | Switch is admin only | 2026-12-30 | deployed | 387c13b | salesperson | — | Signed in as salesperson, read the header | No Admin link, so no switch | Header shows Register only (the database refusal is covered by 0010 test 7) | DOM + db:test | Pass |
+
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 
@@ -226,10 +250,11 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | Sentry | Deferred by the owner (2026-12-29) |
 | Real API timeout, rate limit or refusal not yet seen | Handled in code and unit-tested; watch `ai_runs` failures in use |
 | Drafts are saved as written by the AI; Checkpoint 1.5 must re-run the code checks on the server at submission | Done in 1.5 (checks re-run at submit), verified on the deployed app |
-| Checkpoint 1.6 not yet verified on the deployed app | Push, then repeat R1–R5 and F1–F10 on the hosted site |
+| "New proposal" showed a generic message when logging was forced to fail (DF2) | Fixed locally (DF2a); confirm on the deployed app after the next push |
+| A proposal page took about 15 s to load the first time after a pause (2026-12-30, deployed) | Probably a cold start on the free tier; watch for repeats |
 | The register searches the 500 most recently updated proposals | Enough for this business now; move filtering into the database if it grows past that |
 | The failure-switch banner appears on a user's next page load (it disappears at expiry by itself) | By design: one cheap read per page, no polling on the free tier |
-| PRO-2026-0005 v7 (test) is approved with placeholder company name and terms in its PDF (v6 was reopened in 1.6 testing) | Reopen it before Stage 2 send tests, or use it only as a test send to an invented address |
+| PRO-2026-0005 v8 (test) is approved with placeholder company name and terms in its PDF (v6 and v7 were reopened in 1.6 testing) | Reopen it before Stage 2 send tests, or use it only as a test send to an invented address |
 | The review copy of a version in review opens inline for the owner and managers; only the final download needs approval | By design for review; sending (Stage 2) sends only the approved file |
 | `allowedDevOrigins: ["127.0.0.1"]` in `next.config.ts` | Dev only, so a second signed-in local tab works; no effect on production |
 | Price-warning acknowledgement not yet exercised in the browser | Needs a rate card in Settings (owner content) |
