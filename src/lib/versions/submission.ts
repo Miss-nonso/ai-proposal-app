@@ -9,7 +9,7 @@ import { loadCheckExtras, loadInputs, type UserClient } from "@/lib/ai/run";
 import { SECTION_TITLES, type Block, type Flag, type SectionKey, type SourceRef } from "@/lib/ai/schemas";
 import { hasRole, type CurrentUser } from "@/lib/auth";
 import { changedParts, computeBasis, BASIS_LABELS, type Basis } from "@/lib/draft/basis";
-import { reportError } from "@/lib/errors";
+import { isSimulatedFailure, reportError } from "@/lib/errors";
 import { todayInTimeZone } from "@/lib/intake/dates";
 import { validateIntake } from "@/lib/intake/validate";
 import { addDays, buildDocData } from "@/lib/pdf/proposal-data";
@@ -325,13 +325,11 @@ async function cleanup(service: ReturnType<typeof createServiceClient>, buildId:
 }
 
 async function failed(err: unknown, userId: string, proposalId: string): Promise<SubmitResult> {
-  const simulated = err instanceof Error && err.message.startsWith("Simulated failure");
   const r = await reportError(err, { area: "version.submit", userId, details: { proposalId } });
   return {
     ok: false,
     reference: r.reference,
-    message: simulated
-      ? "The PDF could not be created (failure switch is on for testing). Nothing was submitted; try again later."
-      : `${r.message} Nothing was submitted; you can try again.`,
+    // Failure-switch errors (PDF, logging) already say what failed and that nothing changed.
+    message: isSimulatedFailure(err) ? r.message : `${r.message} Nothing was submitted; you can try again.`,
   };
 }

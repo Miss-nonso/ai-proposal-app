@@ -187,6 +187,34 @@ avoid more account switches. PRO-2026-0005 v6 stays approved; its PDF carries th
 company name and "TEST TERMS ONLY" text. It's a test proposal and sending doesn't exist until
 Stage 2.
 
+### Checkpoint 1.6 — Register, log and failure switch (local)
+
+Local dev server against the shared database, migration 0010 applied. Commit: b74ccd2 plus
+uncommitted 1.6 work. Automated: `npm run db:test` 88 checks (8 new in 0010), `npm test`
+145/145 (9 new), lint, typecheck and build clean. For the submit and approve failures, the same
+labelled placeholder company name and terms were set in admin Settings and cleared afterwards;
+the values match the pre-test copy exactly (diffed). No AI calls: the forced AI failure stops
+before calling the model (`ai_runs` count unchanged at 12).
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| R1 | Register lists everything a manager may see | 2026-12-30 | local | b74ccd2+ | salesperson · admin | all 6 | Open Register | Status, latest version, amounts by billing type, age, owner, next action | 6 of 6; e.g. PRO-2026-0005 "Approved · v6 · $8,500.00 one-off / $120.00 per month · Send to the client" | Browser | Pass |
+| R2 | Search and filters | 2026-12-30 | local | b74ccd2+ | salesperson · admin | all | `q=lumen`, `status=approved`, `min=10000`, `billing=monthly&max=100`, `version=several`, `version=none&tests=hide`, `action=send`, `older=7`, `sort=amount` | Correct rows for each | 0004+0002; 0005; 0004+0002+0001; 0003; 0005; 0003+0001; 0005; none (all newer than 7 days); 0001, 0004, 0002, … by one-off amount | fetch + DOM | Pass |
+| R3 | Bad amount isn't guessed | 2026-12-30 | local | b74ccd2+ | salesperson · admin | — | `min=5k` | Warning; filter ignored | "Minimum amount isn’t a valid amount, so it was ignored."; all rows shown | fetch + DOM | Pass |
+| R4 | Salesperson sees only their own | 2026-12-30 | local | b74ccd2+ | salesperson | — | Open Register | Own proposals only; no owner filter | PRO-2026-0005 and 0003 only; no owner filter | fetch + DOM | Pass |
+| R5 | History per proposal | 2026-12-30 | local | b74ccd2+ | salesperson · admin | PRO-2026-0005 | Open proposal → History | Every event newest first, business time, who and type | 48 entries; latest 12 shown, "Show 36 older entries"; e.g. "17:10 Approved PDF of version 6… downloaded · chinonsodaniels2020 · version.downloaded" | Browser | Pass |
+| F1 | Switch on, banner, logged | 2026-12-30 | local | b74ccd2+ | salesperson · admin | — | Admin → Failure switch → Event logging, 5 min → Turn on | Red banner for every user; change logged; expiry set | Banner on the salesperson's page: "Event logging will fail on purpose until 17:30"; `admin.failure_switch` "turned on: logging"; expires_at +5 min | Browser + DB | Pass |
+| F2 | Logging failure aborts the action | 2026-12-30 | local | b74ccd2+ | salesperson | PRO-2026-0005 v6 | Reopen for changes | Clear message, reference, nothing changed | "This action could not be written to the log… so it was not carried out. Nothing changed. Try again once it’s off. (reference ERR-RSUCA62B)"; v6 still approved; error row `version.withdraw` | Browser + DB | Pass |
+| F3 | Retry after turning off | 2026-12-30 | local | b74ccd2+ | salesperson · admin, salesperson | PRO-2026-0005 | Turn off now; Reopen again | Off and logged; action works | "turned off" logged; v6 superseded, proposal Draft | DB | Pass |
+| F4 | AI failure | 2026-12-30 | local | b74ccd2+ | salesperson | PRO-2026-0005 | Switch AI+PDF on; AI Check again | Message, reference, no charge | "AI generation failed because the failure switch is on (testing). Nothing was saved or charged… (reference ERR-VAPXEP9F)"; `ai_runs` unchanged | Browser + DB | Pass |
+| F5 | PDF failure (preview) | 2026-12-30 | local | b74ccd2+ | salesperson | PRO-2026-0005 | GET preview | Readable message with reference in the preview frame | 500 text/plain with reference ERR-U26NM2TW. Wording said "Nothing was submitted" and repeated itself → fixed to a single "…Nothing was submitted or changed." line | fetch | Pass (wording fixed after the run) |
+| F6 | PDF failure (submit) | 2026-12-30 | local | b74ccd2+ | salesperson | PRO-2026-0005 | Check, tick, Submit | Message, reference; no version, build or file | "The PDF could not be created… (reference ERR-7URNYJ5K)"; versions still 6; 0 build rows | Browser + DB | Pass |
+| F7 | Retry submit | 2026-12-30 | local | b74ccd2+ | salesperson | PRO-2026-0005 v7 | Turn off; Submit again | Version created | "Version 7 submitted for approval." | Browser | Pass |
+| F8 | Approval failure | 2026-12-30 | local | b74ccd2+ | salesperson · admin | PRO-2026-0005 v7 | Switch approval on; Approve this version | Message, reference; still in review; button still there | "The decision could not be saved… Nothing changed… (reference ERR-FS262MJ3)"; Approve still available | Browser + DB | Pass |
+| F9 | Switch turns itself off | 2026-12-30 | local | b74ccd2+ | — | — | Leave it until expiry (17:35) | Inactive at expiry with no action; banner disappears | `failure_active('approval')` false at 16:35:40 UTC with no turn-off; banner gone without reload | DB + Browser | Pass |
+| F10 | Retry approval on the same screen | 2026-12-30 | local | b74ccd2+ | salesperson · admin | PRO-2026-0005 v7 | Approve this version | Approved | v7 approved; proposal Approved | DB | Pass |
+| F11 | Switch is admin only | 2026-12-30 | local | b74ccd2+ | salesperson | — | GET /admin as salesperson | No switch controls | Page has no failure-switch form; DB refuses non-admins (0010 test 7) | fetch + db:test | Pass |
+
 ¹ The deployed app was still on Checkpoint 1.1, which has no proposal pages, so this
 ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 
@@ -198,7 +226,10 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | Sentry | Deferred by the owner (2026-12-29) |
 | Real API timeout, rate limit or refusal not yet seen | Handled in code and unit-tested; watch `ai_runs` failures in use |
 | Drafts are saved as written by the AI; Checkpoint 1.5 must re-run the code checks on the server at submission | Done in 1.5 (checks re-run at submit), verified on the deployed app |
-| PRO-2026-0005 v6 (test) is approved with placeholder company name and terms in its PDF | Reopen it before Stage 2 send tests, or use it only as a test send to an invented address |
+| Checkpoint 1.6 not yet verified on the deployed app | Push, then repeat R1–R5 and F1–F10 on the hosted site |
+| The register searches the 500 most recently updated proposals | Enough for this business now; move filtering into the database if it grows past that |
+| The failure-switch banner appears on a user's next page load (it disappears at expiry by itself) | By design: one cheap read per page, no polling on the free tier |
+| PRO-2026-0005 v7 (test) is approved with placeholder company name and terms in its PDF (v6 was reopened in 1.6 testing) | Reopen it before Stage 2 send tests, or use it only as a test send to an invented address |
 | The review copy of a version in review opens inline for the owner and managers; only the final download needs approval | By design for review; sending (Stage 2) sends only the approved file |
 | `allowedDevOrigins: ["127.0.0.1"]` in `next.config.ts` | Dev only, so a second signed-in local tab works; no effect on production |
 | Price-warning acknowledgement not yet exercised in the browser | Needs a rate card in Settings (owner content) |

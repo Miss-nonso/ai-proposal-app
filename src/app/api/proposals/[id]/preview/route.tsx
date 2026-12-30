@@ -1,7 +1,7 @@
 import { renderToBuffer } from "@react-pdf/renderer";
 import { NextResponse } from "next/server";
 import { lookupCurrentUser } from "@/lib/auth";
-import { reportError } from "@/lib/errors";
+import { isSimulatedFailure, reportError } from "@/lib/errors";
 import { loadPreviewData } from "@/lib/pdf/proposal-data";
 import { allowRequest, RATE_LIMITS } from "@/lib/rate-limit";
 import { registerPdfFonts } from "@/pdf/fonts";
@@ -28,6 +28,11 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/proposals/[id]/
     const data = await loadPreviewData(current.supabase, id);
     if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+    // The admin failure switch can force PDF creation to fail (testing).
+    const { data: forced, error: fErr } = await current.supabase.rpc("failure_active", { p_target: "pdf" });
+    if (fErr) throw fErr;
+    if (forced === true) throw new Error("Simulated failure: PDF creation (failure switch is on)");
+
     registerPdfFonts();
     const pdf = await renderToBuffer(<ProposalDocument d={data} />);
     return new NextResponse(new Uint8Array(pdf), {
@@ -40,6 +45,11 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/proposals/[id]/
     });
   } catch (err) {
     const reported = await reportError(err, { area: "pdf.preview", userId, path: `/api/proposals/${id}/preview` });
-    return NextResponse.json({ error: "The preview could not be created.", reference: reported.reference }, { status: 500 });
+    // Plain text: this response is shown inside the preview frame.
+    const text = isSimulatedFailure(err) ? reported.message : `The preview could not be created. ${reported.message}`;
+    return new NextResponse(`${text}\n\nReference: ${reported.reference}\nUse Refresh to try again.`, {
+      status: 500,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    });
   }
 }

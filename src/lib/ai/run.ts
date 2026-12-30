@@ -1,6 +1,6 @@
 import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
-import { reportError } from "@/lib/errors";
+import { isSimulatedFailure, reportError } from "@/lib/errors";
 import type { Intake, LineItem } from "@/lib/intake/types";
 import { computeBasis } from "@/lib/draft/basis";
 import { createServiceClient } from "@/lib/supabase/admin";
@@ -101,8 +101,7 @@ export function rpcFailure(error: PostgrestError, settings: AiSettings | null): 
       const n = error.message.split(":")[1];
       return { ok: false, message: `This proposal reached today’s limit${n ? ` of ${n}` : ""} for this AI action. It resets at midnight, business time.` };
     }
-    case "PX503":
-      return { ok: false, message: "AI generation is switched off by the failure switch (testing). Try again later." };
+    // PX503 (failure switch) is not mapped here: it goes through fail() so it gets a reference ID.
     case "42501":
       return { ok: false, message: "You can’t change this proposal (not yours, not editable now, or your access changed)." };
     default:
@@ -132,6 +131,8 @@ export async function finishRun(runId: string, r: AiCallResult<unknown>, errorRe
 
 export async function fail(err: unknown, area: string, userId: string, proposalId: string, message?: string): Promise<AiActionResult> {
   const reported = await reportError(err, { area, userId, path: `/proposals/${proposalId}` });
+  // A failure-switch error keeps its specific message even when the caller passed a generic one.
+  if (isSimulatedFailure(err)) return { ok: false, message: reported.message, reference: reported.reference };
   return { ok: false, message: message ?? reported.message, reference: reported.reference };
 }
 

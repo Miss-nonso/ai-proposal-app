@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireRole } from "@/lib/auth";
 import { createUserClient } from "@/lib/supabase/server";
+import { failureSwitchState } from "@/lib/failure-switch";
+import { FailureSwitchForm } from "./failure-switch-form";
 import { UserAccessForm } from "./user-access-form";
 
 export const metadata: Metadata = { title: "Admin · Proposals" };
@@ -18,7 +20,7 @@ async function AdminContent() {
   const admin = await requireRole("admin");
   const supabase = await createUserClient();
 
-  const [usersRes, errorsRes, eventsRes, tzRes] = await Promise.all([
+  const [usersRes, errorsRes, eventsRes, tzRes, switchRes] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, email, full_name, roles, is_active, created_at")
@@ -34,14 +36,16 @@ async function AdminContent() {
       .order("occurred_at", { ascending: false })
       .limit(20),
     supabase.from("app_settings").select("value").eq("key", "business_timezone").maybeSingle(),
+    supabase.from("app_settings").select("value").eq("key", "failure_switch").maybeSingle(),
   ]);
 
-  const loadError = usersRes.error ?? errorsRes.error ?? eventsRes.error ?? tzRes.error;
+  const loadError = usersRes.error ?? errorsRes.error ?? eventsRes.error ?? tzRes.error ?? switchRes.error;
   if (loadError) throw loadError;
 
   const timeZone = typeof tzRes.data?.value === "string" ? tzRes.data.value : "Africa/Lagos";
   const users = usersRes.data ?? [];
   const nameById = new Map(users.map((u) => [u.id, u.full_name]));
+  const failureSwitch = failureSwitchState(switchRes.data?.value);
 
   return (
     <div className="space-y-10">
@@ -81,6 +85,22 @@ async function AdminContent() {
               />
             </div>
           ))}
+        </div>
+      </section>
+
+      <section id="failure-switch">
+        <h2 className="text-lg font-semibold text-zinc-900">Failure switch</h2>
+        <p className="mt-1 text-sm text-zinc-600">
+          For testing only. Makes the chosen steps fail on purpose so the error messages, reference IDs and retries can be checked. It switches itself off
+          after at most 15 minutes, every user sees a red banner while it is on, and each change is logged.
+        </p>
+        <div className="mt-3 rounded-xl border border-zinc-200 bg-white p-4">
+          <FailureSwitchForm
+            key={`${failureSwitch.targets.join(",")}:${failureSwitch.expiresAt ?? "off"}`}
+            active={failureSwitch.active}
+            targets={failureSwitch.targets}
+            until={failureSwitch.expiresAt ? formatWhen(failureSwitch.expiresAt, timeZone) : null}
+          />
         </div>
       </section>
 

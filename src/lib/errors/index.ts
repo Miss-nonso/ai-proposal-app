@@ -1,6 +1,9 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { newErrorReference } from "./reference";
+import { simulatedFailureMessage } from "./simulated";
+
+export { isSimulatedFailure, simulatedFailureMessage } from "./simulated";
 
 /**
  * An error whose message is safe to show the user. Anything else is shown
@@ -62,7 +65,7 @@ export async function reportError(err: unknown, ctx: ReportContext): Promise<Rep
   const userMessage =
     err instanceof UserFacingError
       ? err.message
-      : "Something went wrong and the action was not completed.";
+      : (simulatedFailureMessage(err) ?? "Something went wrong and the action was not completed.");
 
   let recordSaved = false;
   try {

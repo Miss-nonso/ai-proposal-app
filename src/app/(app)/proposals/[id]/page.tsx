@@ -11,6 +11,7 @@ import { loadVersions } from "@/lib/versions/load";
 import { AiPanel } from "./ai-panel";
 import { ApprovalPanel } from "./approval-panel";
 import { AttachmentsPanel } from "./attachments-panel";
+import { ProposalHistory } from "./history";
 import { IntakeWorkspace } from "./intake-workspace";
 import { PreviewPanel } from "./preview-panel";
 
@@ -104,6 +105,10 @@ async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }
         initialRevision={proposal.revision}
         draftVersion={aiState.draft ? `${aiState.draft.id}:${aiState.draft.sections.map((x) => `${x.key}${x.revision}`).join(",")}` : "none"}
       />
+
+      <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-zinc-100" aria-label="Loading history" />}>
+        <ProposalHistory supabase={supabase} proposalId={proposal.id} timeZone={proposal.timeZone} />
+      </Suspense>
     </div>
   );
 }

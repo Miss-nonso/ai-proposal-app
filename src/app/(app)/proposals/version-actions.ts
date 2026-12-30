@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { lookupCurrentUser } from "@/lib/auth";
-import { reportError } from "@/lib/errors";
+import { isSimulatedFailure, reportError } from "@/lib/errors";
 import { checkSubmission, submitForApproval, type SubmitResult } from "@/lib/versions/submission";
 
 type Result = { ok: boolean; message: string; reference?: string; stale?: boolean };
@@ -78,14 +78,11 @@ export async function decideVersion(input: unknown): Promise<Result> {
     if (error) {
       const known = rpcMessage(error);
       if (known) return known;
-      const simulated = /Simulated failure/.test(error.message);
       const rep = await reportError(error, { area: "version.decide", userId: c.user.id, details: { versionId: d.versionId } });
       return {
         ok: false,
         reference: rep.reference,
-        message: simulated
-          ? "The decision could not be saved (failure switch is on for testing). Nothing changed; try again later."
-          : "The decision could not be saved. Nothing changed; you can try again.",
+        message: isSimulatedFailure(error) ? rep.message : "The decision could not be saved. Nothing changed; you can try again.",
       };
     }
     return { ok: true, message: d.decision === "approved" ? "Approved. The final PDF can now be downloaded." : "Sent back to the salesperson with your comment." };
@@ -107,7 +104,7 @@ export async function withdrawVersion(input: unknown): Promise<Result> {
       const known = rpcMessage(error);
       if (known) return known;
       const rep = await reportError(error, { area: "version.withdraw", userId: c.user.id });
-      return { ok: false, message: "Could not withdraw. Nothing changed; you can try again.", reference: rep.reference };
+      return { ok: false, message: isSimulatedFailure(error) ? rep.message : "Could not withdraw. Nothing changed; you can try again.", reference: rep.reference };
     }
     return {
       ok: true,
