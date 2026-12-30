@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { INTAKE_STATE_EVENT } from "@/lib/proposals/intake-events";
 import { formatMoney } from "@/lib/money";
 import { formatIsoDate } from "@/lib/intake/dates";
 import {
@@ -299,6 +300,16 @@ export function IntakeWorkspace(props: {
     const t = setTimeout(() => void save(), 1500);
     return () => clearTimeout(t);
   }, [fingerprint, savedPrint, form, tick, canEdit, proposalId, save, restoreOffer]);
+
+  // Tell the AI panel which saved revision it would use, and whether edits are still unsaved.
+  useEffect(() => {
+    const dirty = fingerprint !== savedPrint || status.kind === "saving";
+    window.dispatchEvent(
+      new CustomEvent(INTAKE_STATE_EVENT, {
+        detail: { proposalId, revision: revisionRef.current, dirty, problem: ["stale", "signed_out", "forbidden"].includes(status.kind) },
+      }),
+    );
+  }, [fingerprint, savedPrint, status, proposalId]);
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {

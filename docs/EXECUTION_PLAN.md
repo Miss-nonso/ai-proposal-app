@@ -62,7 +62,7 @@ The repository is public, so anyone can read the code, prompts and docs.
 | PDF | `@react-pdf/renderer`, embedded font (Inter / Noto Sans) supporting accented names | Stored in private storage with its SHA-256 hash |
 | Email | Resend from a verified business domain | Idempotency key = delivery row ID |
 | Scheduled jobs | Supabase `pg_cron` (+ `pg_net` to call a protected endpoint) for frequent jobs; one daily Vercel Cron (Hobby) for the daily summary and keep-alive | Reminders, expiry, stuck sends, alerts |
-| Errors | Sentry (free tier) + an `errors` table with reference IDs shown to users | |
+| Errors | An `errors` table with reference IDs shown to users, plus the Vercel log (Sentry deferred) | |
 | Tests | Vitest (rules, money, checks) + Playwright (end-to-end against the deployed URL, saving screenshots and the evidence CSV) | |
 
 **Money:** whole cents (integer) plus a currency column (always `USD` for now), formatted `$12,500.00`. No floating point anywhere.
@@ -101,7 +101,7 @@ Users and roles · proposals · intake (working draft with revision number) · *
 - Row-level security on every table. Server checks on every action. Changing an ID in a URL returns "not found", never someone else's proposal or file.
 - **Account disabled or role removed → access stops at once.** Role is checked on every request, not cached in the session; disabled users' sessions are revoked.
 - Rate limits on login, generation and uploads.
-- Error framework: every failure gets a reference ID shown to the user and stored with details in `errors`; Sentry is connected.
+- Error framework: every failure gets a reference ID shown to the user and stored with details in `errors`, and written to the Vercel log. (Sentry deferred on 2026-12-29 — see Deferred.)
 - Database unavailable → "Nothing was saved" message, and no action pretends to succeed.
 - PDF smoke test: `$` amounts, accented names (e.g. "Adébáyọ̀ Ọlátúnjí"), long company names.
 
@@ -323,6 +323,7 @@ Every factual claim comes back with `{source: intake field | file + quote | libr
 | CRM / Google Drive sync | Depends on which tools the business uses |
 | Rich-text editor | A safe subset (paragraphs, bullets, bold) keeps the PDF reliable |
 | Background job queue | Only if generation or sending proves too slow in testing |
+| Sentry error monitoring | Deferred by the owner on 2026-12-29. Until then, every failure is in the `errors` table (with a reference shown to the user) and the Vercel log; the admin page lists recent errors. Add it before more people use the app, or when errors need alerting |
 
 ## Monthly running cost (estimate)
 

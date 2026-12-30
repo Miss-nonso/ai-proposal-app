@@ -28,6 +28,7 @@ git remote add origin https://github.com/<your-account>/<repo>.git
 1. At console.anthropic.com, create an API key named `proposals`.
 2. *Limits*: set a **monthly spend limit** (proposed $25 — see DECISIONS #22).
 3. Check the remaining programme budget and note it here: ________
+4. Add the key to Vercel as `ANTHROPIC_API_KEY` (Production, **not** prefixed `NEXT_PUBLIC_`), then redeploy. `/api/health` reports `"ai": "configured"` once it is picked up.
 
 ## 4. Vercel (Hobby, free)
 
@@ -42,9 +43,9 @@ git remote add origin https://github.com/<your-account>/<repo>.git
 3. Add the DNS records Resend shows (SPF, DKIM, and optionally DMARC) at the domain registrar.
 4. Wait for "Verified". Stage 2 cannot finish without it.
 
-## 6. Sentry (error monitoring, free tier)
+## 6. Sentry (error monitoring, free tier) — deferred
 
-Create a Next.js project at sentry.io and copy its DSN.
+Not needed yet (owner decision, 2026-12-29). When it's added: create a Next.js project at sentry.io and copy its DSN into `SENTRY_DSN`.
 
 ## 7. People
 

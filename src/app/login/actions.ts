@@ -7,7 +7,13 @@ import { reportError } from "@/lib/errors";
 import { allowRequest, RATE_LIMITS } from "@/lib/rate-limit";
 import { createUserClient } from "@/lib/supabase/server";
 
-export type LoginState = { error?: string; reference?: string; email?: string };
+export type LoginState = {
+  error?: string;
+  reference?: string;
+  /** The error report itself could not be saved (usually a server setting problem). */
+  unrecorded?: boolean;
+  email?: string;
+};
 
 const loginSchema = z.object({
   email: z.email().max(320).transform((v) => v.trim().toLowerCase()),
@@ -53,6 +59,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
     return {
       error: "Sign-in is temporarily unavailable. Nothing was changed. Please try again shortly.",
       reference: reported.reference,
+      unrecorded: !reported.recordSaved,
       email,
     };
   }
@@ -68,6 +75,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
       return {
         error: "Sign-in is temporarily unavailable. Please try again shortly.",
         reference: reported.reference,
+      unrecorded: !reported.recordSaved,
         email,
       };
     }
@@ -91,6 +99,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
     return {
       error: "Sign-in could not be completed. Please try again shortly.",
       reference: reported.reference,
+      unrecorded: !reported.recordSaved,
       email,
     };
   }

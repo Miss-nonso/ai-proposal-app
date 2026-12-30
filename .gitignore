@@ -52,3 +52,6 @@ next-env.d.ts
 # supabase local
 /supabase/.temp/
 /supabase/.branches/
+
+# Paid model-comparison output (npm run ai:compare)
+/ai-compare-out/

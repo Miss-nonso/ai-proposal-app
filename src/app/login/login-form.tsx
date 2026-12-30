@@ -20,6 +20,12 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
           {state.reference ? (
             <p className="mt-1 font-mono text-xs">Reference: {state.reference}</p>
           ) : null}
+          {state.unrecorded ? (
+            <p className="mt-1 text-xs">
+              This error could not be recorded, which usually means a server setting is missing. Tell your
+              administrator: the server log has the details under this reference.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
