@@ -85,5 +85,4 @@ ran locally. Re-run on the deployed app once Checkpoint 1.2 is deployed.
 | Sentry | Deferred by the owner (2026-12-29) |
 | Checkpoint 1.3 is tested locally only | Commit + push, set `ANTHROPIC_API_KEY` on Vercel, redeploy, then repeat A3–A9 on the deployed app (and time a draft against the Vercel limit) |
 | Migration 0007 is already applied to the shared database | Safe for the deployed (older) code: it only adds tables, functions and one setting |
-| AI model choice | Sonnet 5.5 (low) recommended; owner to confirm (DECISIONS #25) |
 | ERR-U4YZ3QY5 (2026-12-29 23:43): sign-in rate-limit check failed with "fetch failed" (could not reach Supabase) | Looks like a one-off network drop; watch for repeats |

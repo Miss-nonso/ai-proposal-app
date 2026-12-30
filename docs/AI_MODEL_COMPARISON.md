@@ -57,4 +57,4 @@ Cheaper option if needed later: Haiku 5.5 for the intake check only (≈ $0.001 
 accepting more "needs a decision" items. Models and effort are stored in the `ai_settings`
 setting, so this can change without a code change (the settings page comes in Checkpoint 1.4).
 
-Owner confirmation is still needed (DECISIONS #25).
+Confirmed by the owner on 2026-12-30 (DECISIONS #25).
