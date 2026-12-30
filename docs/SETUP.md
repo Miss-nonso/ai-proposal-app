@@ -49,6 +49,21 @@ Proposals are sent over SMTP from one business mailbox (decided 2026-12-30). Wit
 
 SMTP only confirms that the mail server accepted the message. Bounces arrive in that mailbox and are recorded in the app by hand.
 
+## 5a. Scheduled jobs (reminders, expiry, stuck sends, alert emails)
+
+The checks run inside the database every 5 minutes (`pg_cron`, enabled by migration 0014). When alert emails
+are waiting, the database calls the app's `/api/cron/alerts` endpoint with a shared secret. A daily Vercel Cron
+(`vercel.json`, 06:00 UTC) calls `/api/cron/daily` as a fallback.
+
+1. Create a random secret of at least 32 characters (for example `openssl rand -hex 32`). Put it in `.env.local`
+   and in Vercel (Production) as `CRON_SECRET`, then redeploy. Vercel Cron sends it automatically.
+2. Store the same secret and the app's address in Supabase Vault (SQL editor), never in the repository:
+   `select vault.create_secret('<the secret>', 'cron_secret');` and
+   `select vault.create_secret('https://<your-app>.vercel.app', 'app_base_url');`
+3. Check: Admin → Settings → Approval reminders shows the timings; alerts show "Email: sent" once delivered.
+
+Without these the checks still run every 5 minutes and alerts still appear in the app; only the emails wait.
+
 ## 6. Sentry (error monitoring, free tier) — deferred
 
 Not needed yet (owner decision, 2026-12-29). When it's added: create a Next.js project at sentry.io and copy its DSN into `SENTRY_DSN`.

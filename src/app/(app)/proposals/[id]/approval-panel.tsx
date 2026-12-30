@@ -111,7 +111,8 @@ export function ApprovalPanel({
   const open = versions.find((v) => v.state === "in_review" || v.state === "approved") ?? null;
   const sent = proposalStatus === "accepted_by_provider" || proposalStatus === "bounced";
   // While a send is in progress or unconfirmed the version can't be reopened.
-  const canReopen = open?.state === "in_review" || (open?.state === "approved" && (proposalStatus === "approved" || sent));
+  const expired = proposalStatus === "expired";
+  const canReopen = open?.state === "in_review" || (open?.state === "approved" && (proposalStatus === "approved" || sent || expired));
   const lastReturned = !open && versions[0]?.state === "changes_requested" ? versions[0] : null;
 
   const refresh = () => startTransition(() => router.refresh());
@@ -167,7 +168,9 @@ export function ApprovalPanel({
                 ? proposalStatus === "bounced"
                   ? "This version was sent but bounced. Correct the address on the version page (same PDF, new approval), or reopen it to change the proposal."
                   : "This version was sent. If something in it was wrong, reopen it: the next version is sent as a correction that replaces this one."
-                : proposalStatus === "approved"
+                : expired
+                  ? "This approved version expired before it was sent (its price validity ended). Reopen it and submit a new version with new dates."
+                  : proposalStatus === "approved"
                   ? "This is the approved file. To change anything, reopen it; the approval will no longer apply."
                   : "A send of this version is in progress or unconfirmed. See the version page."}
           </p>
@@ -205,7 +208,7 @@ export function ApprovalPanel({
                   }
                 }}
               >
-                {open.state !== "approved" ? "Withdraw to edit" : sent ? "Reopen to send a correction" : "Reopen for changes"}
+                {open.state !== "approved" ? "Withdraw to edit" : sent ? "Reopen to send a correction" : expired ? "Reopen to resubmit" : "Reopen for changes"}
               </button>
             ) : null}
           </div>

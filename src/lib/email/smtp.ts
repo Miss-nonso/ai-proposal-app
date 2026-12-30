@@ -17,9 +17,9 @@ export type OutgoingEmail = {
   replyTo: string;
   subject: string;
   text: string;
-  messageId: string;
+  messageId?: string;
   headers: Record<string, string>;
-  attachment: { filename: string; content: Buffer };
+  attachment?: { filename: string; content: Buffer };
 };
 
 /**
@@ -45,9 +45,11 @@ export async function sendEmail(cfg: SmtpConfig, mail: OutgoingEmail): Promise<{
       replyTo: mail.replyTo,
       subject: mail.subject,
       text: mail.text,
-      messageId: mail.messageId,
+      ...(mail.messageId ? { messageId: mail.messageId } : {}),
       headers: mail.headers,
-      attachments: [{ filename: mail.attachment.filename, content: mail.attachment.content, contentType: "application/pdf" }],
+      attachments: mail.attachment
+        ? [{ filename: mail.attachment.filename, content: mail.attachment.content, contentType: "application/pdf" }]
+        : [],
     });
     if (info.rejected?.length) {
       // The server refused the recipient; nothing was accepted for it.

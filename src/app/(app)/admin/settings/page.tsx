@@ -7,6 +7,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
 import { smtpConfig } from "@/lib/email/smtp";
 import { SettingsForms } from "./settings-forms";
+import { ReminderForm, type ReminderSettings } from "./reminder-form";
 import { TestModeForm } from "./test-mode-form";
 
 export const metadata: Metadata = { title: "Settings · Proposals" };
@@ -41,6 +42,25 @@ async function SettingsContent() {
   const missing = missingRequiredSettings(snapshot);
   const testMode = (rows.find((r) => r.key === "test_mode")?.value ?? {}) as { enabled?: boolean; allowlist?: string[] };
   const smtp = smtpConfig();
+  const reminders = {
+    enabled: true,
+    first_after_hours: 24,
+    repeat_every_hours: 24,
+    backup_after_days: 2,
+    approver_id: null,
+    backup_approver_id: null,
+    ...((rows.find((r) => r.key === "approval_reminders")?.value ?? {}) as Partial<ReminderSettings>),
+  };
+  // People who can approve (names only; profiles are read with the service client on this admin page).
+  const { data: people, error: pErr } = await createServiceClient()
+    .from("profiles")
+    .select("id, full_name, roles, is_active")
+    .eq("is_active", true)
+    .order("full_name");
+  if (pErr) throw pErr;
+  const managers = (people ?? [])
+    .filter((p) => (p.roles as string[]).some((r) => r === "manager" || r === "admin"))
+    .map((p) => ({ id: p.id as string, name: p.full_name as string }));
 
   return (
     <div className="space-y-6">
@@ -68,6 +88,7 @@ async function SettingsContent() {
         smtpReady={smtp !== null}
         fromAddress={smtp?.from ?? null}
       />
+      <ReminderForm value={reminders} managers={managers} />
       <SettingsForms snapshot={snapshot} ai={ai.success ? ai.data : AI_DEFAULTS} logoUrl={logoUrl} />
     </div>
   );

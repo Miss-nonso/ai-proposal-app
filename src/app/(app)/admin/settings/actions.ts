@@ -16,6 +16,14 @@ const SCHEMAS = {
   rate_card: rateCardSchema,
   ai_settings: aiSettingsSchema,
   self_approval: z.object({ enabled: z.boolean() }),
+  approval_reminders: z.object({
+    enabled: z.boolean(),
+    first_after_hours: z.number().int().min(1, "At least 1 hour").max(336, "At most 336 hours (14 days)"),
+    repeat_every_hours: z.number().int().min(1, "At least 1 hour").max(336, "At most 336 hours (14 days)"),
+    backup_after_days: z.number().int().min(1, "At least 1 day").max(30, "At most 30 days"),
+    approver_id: z.uuid().nullable(),
+    backup_approver_id: z.uuid().nullable(),
+  }),
   business_timezone: z.string().refine((tz) => {
     try {
       new Intl.DateTimeFormat("en-GB", { timeZone: tz });

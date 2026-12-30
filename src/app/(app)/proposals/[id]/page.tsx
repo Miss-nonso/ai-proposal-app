@@ -58,8 +58,8 @@ async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }
       {!proposal.canEdit ? (
         <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
           {proposal.ownerId === user.id
-            ? ["awaiting_approval", "approved", "accepted_by_provider", "bounced"].includes(proposal.status)
-              ? `This proposal is ${(STATUS_LABELS[proposal.status] ?? proposal.status).toLowerCase()} and can’t be edited. To change it, use “${proposal.status === "awaiting_approval" ? "Withdraw to edit" : proposal.status === "approved" ? "Reopen for changes" : "Reopen to send a correction"}” in the Approval section below.`
+            ? ["awaiting_approval", "approved", "accepted_by_provider", "bounced", "expired"].includes(proposal.status)
+              ? `This proposal is ${(STATUS_LABELS[proposal.status] ?? proposal.status).toLowerCase()} and can’t be edited. To change it, use “${proposal.status === "awaiting_approval" ? "Withdraw to edit" : proposal.status === "approved" ? "Reopen for changes" : proposal.status === "expired" ? "Reopen to resubmit" : "Reopen to send a correction"}” in the Approval section below.`
               : `This proposal is ${(STATUS_LABELS[proposal.status] ?? proposal.status).toLowerCase()} and can’t be edited.`
             : "You are viewing someone else’s proposal. Only the owner can edit it."}
         </div>

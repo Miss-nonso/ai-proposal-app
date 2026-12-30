@@ -5,12 +5,20 @@ import { requireUserWithClient } from "@/lib/auth";
 import { snapshotFromRows } from "@/lib/settings/schema";
 import { MarkReadButton } from "./mark-read-button";
 
+const EMAIL_LABELS: Record<string, string> = {
+  pending: "Email: waiting to be sent",
+  sending: "Email: being sent",
+  sent: "Email: sent",
+  failed: "Email: not sent",
+  skipped: "Email: not sent",
+};
+
 export const metadata: Metadata = { title: "Alerts · Proposals" };
 
 async function AlertList() {
   const { supabase } = await requireUserWithClient();
   const [alertsRes, settingsRes] = await Promise.all([
-    supabase.from("alerts").select("id, kind, proposal_id, title, body, created_at, read_at").order("created_at", { ascending: false }).limit(100),
+    supabase.from("alerts").select("id, kind, proposal_id, title, body, created_at, read_at, email_state, email_error").order("created_at", { ascending: false }).limit(100),
     supabase.from("app_settings").select("key, value"),
   ]);
   if (alertsRes.error) throw alertsRes.error;
@@ -40,6 +48,10 @@ async function AlertList() {
               <span className="text-xs text-zinc-500">{fmt(a.created_at)}</span>
             </div>
             {a.body ? <p className="mt-1 whitespace-pre-wrap text-zinc-700">{a.body}</p> : null}
+            <p className={`mt-1 text-xs ${a.email_state === "failed" ? "text-red-700" : "text-zinc-500"}`}>
+              {EMAIL_LABELS[a.email_state as string] ?? a.email_state}
+              {a.email_state !== "sent" && a.email_error ? ` — ${a.email_error}` : ""}
+            </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {a.proposal_id ? (
                 <Link href={`/proposals/${a.proposal_id}`} className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-50">
@@ -60,7 +72,7 @@ export default function AlertsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Alerts</h1>
-        <p className="mt-1 text-sm text-zinc-600">Sends that bounced, failed or could not be confirmed on proposals you own (admins see all of them).</p>
+        <p className="mt-1 text-sm text-zinc-600">Sends that bounced, failed or could not be confirmed, proposals that expired, and approvals waiting for you. Each alert is also emailed.</p>
       </div>
       <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-zinc-100" aria-label="Loading alerts" />}>
         <AlertList />

@@ -10,7 +10,8 @@ import { NextResponse, type NextRequest } from "next/server";
  * action and route handler checks the user and role again on the server, and
  * row-level security checks again in the database.
  */
-const PUBLIC_PATHS = ["/login", "/api/health"];
+// Cron endpoints check their own bearer secret.
+const PUBLIC_PATHS = ["/login", "/api/health", "/api/cron"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
