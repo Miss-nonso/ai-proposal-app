@@ -12,6 +12,21 @@ import { DecisionForm } from "./decision-form";
 
 export const metadata: Metadata = { title: "Proposal version · Proposals" };
 
+const DELIVERY_LABELS: Record<string, string> = {
+  sending: "Sending",
+  accepted_by_provider: "Accepted by the mail server",
+  failed: "Not sent",
+  delivery_not_confirmed: "Not confirmed",
+  bounced: "Bounced",
+};
+const DELIVERY_TONE: Record<string, string> = {
+  sending: "bg-sky-100 text-sky-800",
+  accepted_by_provider: "bg-emerald-100 text-emerald-800",
+  failed: "bg-red-100 text-red-800",
+  delivery_not_confirmed: "bg-amber-100 text-amber-900",
+  bounced: "bg-red-100 text-red-800",
+};
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-0.5 py-1.5 sm:grid-cols-[8rem_1fr] sm:gap-3">
@@ -26,8 +41,16 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
   const { user, supabase } = await requireUserWithClient();
   const v = await loadVersion(supabase, id, versionId);
   if (!v) notFound();
-  const { data: settingRows, error } = await supabase.from("app_settings").select("key, value");
+  const [{ data: settingRows, error }, { data: deliveries, error: dErr }] = await Promise.all([
+    supabase.from("app_settings").select("key, value"),
+    supabase
+      .from("deliveries")
+      .select("id, recipient_email, state, attempt, is_test, subject, message_id, error, created_at, updated_at, accepted_at")
+      .eq("version_id", versionId)
+      .order("created_at", { ascending: false }),
+  ]);
   if (error) throw error;
+  if (dErr) throw dErr;
   const settings = snapshotFromRows(settingRows ?? []);
   const tz = settings.timeZone;
   const fmt = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" });
@@ -37,6 +60,9 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
   const pdfUrl = `/api/proposals/${v.proposalId}/versions/${v.id}/pdf`;
   const canDecide = hasRole(user, "manager") && v.state === "in_review" && v.proposalStatus === "awaiting_approval";
   const selfApproval = v.createdBy === user.id || v.ownerId === user.id;
+  const mayAct = (v.ownerId === user.id && hasRole(user, "salesperson")) || hasRole(user, "manager");
+  const openDelivery = (deliveries ?? []).find((d) => d.state !== "failed");
+  const canSend = mayAct && v.state === "approved" && v.isLatest && v.proposalStatus === "approved" && !expired && !openDelivery;
 
   return (
     <div className="space-y-6">
@@ -106,8 +132,50 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
               </Row>
             </dl>
             <div className="whitespace-pre-wrap rounded-lg bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-900">{v.emailBody}</div>
-            <p className="text-xs text-zinc-500">Sending arrives in Stage 2; it will send this exact text and file.</p>
+            {canSend ? (
+              <Link
+                href={`/proposals/${v.proposalId}/versions/${v.id}/send`}
+                className="inline-block rounded-md bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+              >
+                Review and send…
+              </Link>
+            ) : null}
           </section>
+
+          {deliveries?.length ? (
+            <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5">
+              <h2 className="text-base font-semibold text-zinc-900">Sending</h2>
+              <ul className="space-y-3">
+                {deliveries.map((d) => (
+                  <li key={d.id} className="rounded-lg border border-zinc-200 p-3 text-sm">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${DELIVERY_TONE[d.state] ?? "bg-zinc-100 text-zinc-700"}`}>
+                        {DELIVERY_LABELS[d.state] ?? d.state}
+                      </span>
+                      <span className="text-zinc-800">to {d.recipient_email}</span>
+                      {d.is_test ? <span className="text-xs text-amber-800">test mode</span> : null}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Started {fmt(d.created_at)}
+                      {d.accepted_at ? ` · accepted ${fmt(d.accepted_at)}` : ` · updated ${fmt(d.updated_at)}`}
+                      {d.attempt > 1 ? ` · attempt ${d.attempt}` : ""}
+                    </p>
+                    {d.state === "delivery_not_confirmed" || d.state === "sending" ? (
+                      <p className="mt-1 text-xs text-amber-900">
+                        {d.state === "sending"
+                          ? "Being sent. If this stays for more than a few minutes, the outcome is unknown: "
+                          : "The outcome is unknown: "}
+                        search the sending mailbox’s Sent folder for “{d.subject}”. It will not be sent again automatically.
+                      </p>
+                    ) : null}
+                    {d.state === "failed" ? <p className="mt-1 text-xs text-red-800">Not sent: {d.error || "the mail server did not accept it"}. Safe to try again.</p> : null}
+                    <p className="mt-1 break-all font-mono text-[11px] text-zinc-400">Message-ID {d.message_id}</p>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-zinc-500">“Accepted” means the mail server took the email. SMTP can’t confirm it reached the inbox; bounces arrive in the sending mailbox.</p>
+            </section>
+          ) : null}
         </div>
 
         <aside className="space-y-6">

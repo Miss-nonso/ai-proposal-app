@@ -19,8 +19,8 @@ These are not coding tasks, but Stage 1 cannot finish without them.
 
 | # | Item | Who | Needed by |
 |---|------|-----|-----------|
-| 0.1 | Accounts: GitHub (public repo), Vercel Hobby (free), Supabase free, Anthropic API with a monthly spend limit, Resend free. Hosting limits and upgrade triggers are listed under "Hosting on free tiers" below | You | Stage 1 start |
-| 0.2 | Domain chosen and DNS access confirmed; add Resend's DNS records **now** (verification can take a day) | You | Stage 2 start |
+| 0.1 | Accounts: GitHub (public repo), Vercel Hobby (free), Supabase free, Anthropic API with a monthly spend limit, an SMTP mailbox for sending (decided 2026-12-30). Hosting limits and upgrade triggers are listed under "Hosting on free tiers" below | You | Stage 1 start |
+| 0.2 | SMTP mailbox for sending (for example a Gmail account with 2-step verification and an app password). Host, port, user, password and from-address go into `.env.local` and Vercel only | You | Stage 2 start |
 | 0.3 | Business decisions signed off (see `DECISIONS.md`, which I will draft with proposed defaults) — company name, signatory, approvers + backup, self-approval yes/no, price validity, payment terms, deposit, tax wording, revision rounds, discount limits, data rules, retention | Owner | Checkpoint 1.4 |
 | 0.4 | Approved content: company profile, standard terms (reviewed by someone qualified), rate card, 1–2 cleared case studies, one past proposal they liked (client details removed), logo and brand colours | Owner | Checkpoint 1.4 |
 | 0.5 | Baseline: hours per proposal today, rounds of correction, days from call to send | Owner | Stage 4 (measure now) |
@@ -46,8 +46,8 @@ The repository is public, so anyone can read the code, prompts and docs.
 | Vercel Hobby cron runs at most once a day | Reminders, stuck-send checks and expiry can't run every few minutes from Vercel | Frequent jobs run inside the database with Supabase `pg_cron` (free), calling a protected app endpoint via `pg_net` only when an email or alert is needed. The daily Vercel cron also acts as the keep-alive | — |
 | Vercel Hobby function duration limits | A long Claude call could be cut off | Generation is split (analysis, then drafting by section group) and streamed; each request is kept well inside the limit and tested on the deployed app in Checkpoint 1.3 | Repeated timeouts in testing |
 | Supabase free pauses after 7 days of inactivity; backups not downloadable | A paused app on demo day; no restore path | Daily keep-alive ping; a weekly CSV/SQL export of key tables to the owner (Stage 4 brings this forward if needed) | Real client data in use → Supabase Pro (~$25/month) |
-| Supabase built-in auth email: 2 messages/hour | Password reset / invites unreliable | Sign-in emails go through Resend (custom SMTP) once the domain is verified | — |
-| Resend free: 100 emails/day, 3,000/month | Enough for proposals and alerts | — | Volume grows |
+| Supabase built-in auth email: 2 messages/hour | Password reset / invites unreliable | Point Supabase Auth at the same SMTP mailbox (custom SMTP) in Stage 3 | — |
+| SMTP mailbox sending limits (Gmail: about 500 recipients a day) | Enough for proposals and alerts | — | Volume grows, or deliverability problems → a business domain with an email provider |
 
 ---
 
@@ -60,7 +60,7 @@ The repository is public, so anyone can read the code, prompts and docs.
 | Business rules | **Postgres functions** for every status change | Each function checks role + current state + version, changes state and writes the event log **in one transaction**. If the log write fails, nothing happens. |
 | AI | Claude API from the server only, structured JSON output | Model chosen in Checkpoint 1.3 by comparing `claude-opus-5-5` and `claude-sonnet-5-5` on the same five intakes; stored as a setting |
 | PDF | `@react-pdf/renderer`, embedded font (Inter / Noto Sans) supporting accented names | Stored in private storage with its SHA-256 hash |
-| Email | Resend from a verified business domain | Idempotency key = delivery row ID |
+| Email | SMTP (`nodemailer`, server only) from the business mailbox; decided 2026-12-30 instead of Resend | Delivery row written first; its ID is the email's Message-ID. SMTP has no idempotency key and no delivery events, so an unconfirmed send is never retried automatically |
 | Scheduled jobs | Supabase `pg_cron` (+ `pg_net` to call a protected endpoint) for frequent jobs; one daily Vercel Cron (Hobby) for the daily summary and keep-alive | Reminders, expiry, stuck sends, alerts |
 | Errors | An `errors` table with reference IDs shown to users, plus the Vercel log (Sentry deferred) | |
 | Tests | Vitest (rules, money, checks) + Playwright (end-to-end against the deployed URL, saving screenshots and the evidence CSV) | |
@@ -230,27 +230,34 @@ Every factual claim comes back with `{source: intake field | file + quote | libr
 
 **PRD tests covered live at the end of this stage:** all seven, in full.
 
-### Checkpoint 2.1 — Verified sending
+### Checkpoint 2.1 — Verified sending (SMTP)
 
-- Resend on the verified business domain. Reply-to is the salesperson.
+Email goes out over SMTP from the business mailbox (owner decision, 2026-12-30). SMTP confirms only that the
+mail server **accepted** the message. There are no delivery or bounce events and no idempotency key.
+
+- SMTP from the configured mailbox. From name "<Salesperson> at <Company>"; reply-to is the salesperson.
 - **Send confirmation screen:** recipient, amount, subject, the attached PDF (name + hash) and the reference number.
-- **The server checks again at send time:** role, approval exists for *this* version, version not superseded, price still valid, recipient unchanged since approval. Any mismatch → refused and logged (PRD test 5).
-- **Send record before the provider call:** a unique delivery row per version + recipient (state `sending`), then Resend is called with idempotency key = row ID, then the provider's email ID is stored.
-- The approved PDF is **attached** (the same stored file — never rebuilt). The email body is the frozen approved body.
-- **Test mode (admin switch, on by default until launch):** email can only go to listed addresses (yours and the reviewer's), and every test email's subject is prefixed "[TEST]". Turning test mode off is logged.
+- **The server checks again at send time:** role, approval exists for *this* version, version not superseded, price still valid, recipient unchanged since approval, test-mode allow-list. Any mismatch → refused and logged (PRD test 5).
+- **Send record before the SMTP call:** a unique delivery row per version + recipient (state `sending`) in the same transaction as the checks. The row ID is used as the email's Message-ID so it can be found in the mailbox. When the server accepts the message the row becomes `accepted_by_provider` ("accepted by the mail server") with the server's reply stored.
+- **No automatic retry of an unclear send.** If the connection, sign-in or recipient step fails, nothing was accepted: the row is marked `failed` and the user can try again. If the failure happens while or after the message is handed over, the row becomes `delivery_not_confirmed` and a person checks the mailbox's Sent folder before deciding.
+- The approved PDF is **attached** (the same stored file — never rebuilt, its hash checked before attaching). The email body is the frozen approved body.
+- **Test mode (admin switch, on by default until launch):** email can only go to addresses on an allow-list kept in admin Settings (every change logged), and every test email's subject is prefixed "[TEST]". Turning test mode off is logged.
 
-### Checkpoint 2.2 — Delivery tracking
+### Checkpoint 2.2 — Delivery outcomes
 
-- Resend webhooks with **signature verification**. Forged events are rejected and logged.
-- Events arriving twice or out of order are stored once (deduplicated by event ID), and status **never moves backwards** (enforced by the database transition rules).
-- States: `accepted_by_provider` → `delivered`; `bounced`; complaint.
-- **No open tracking.** Company mail scanners make "opened" meaningless, so it is never reported.
+SMTP gives no delivery events, so the last automatic state is `accepted_by_provider`. Bounces arrive as
+bounce emails in the sending mailbox and are recorded by hand.
+
+- **Record a bounce:** the owner or an admin marks a sent version `bounced` with a short note (what the bounce email said). This alerts the owner and salesperson. A corrected address needs a **new approval** of the email (the PDF is unchanged).
+- **Resolve an unconfirmed send:** after checking the Sent folder, a manager or admin marks it "was sent" (→ `accepted_by_provider`) or "was not sent" (→ `failed`, may be sent again). Both are logged.
+- Status **never moves backwards** (enforced by the database transition rules).
+- **No open tracking.** It is never reported.
 
 | Case | Behaviour |
 |------|-----------|
-| Double click / refresh on Send | One email (unique row + idempotency key); the button disables itself and the second request returns the first result |
-| Provider accepted but the response was lost | Within 24 h: retry with the same idempotency key, which is safe and returns the original. After that: `delivery_not_confirmed` and a human decides; the screen shows what is known |
-| Bounce or complaint | Owner and salesperson alerted. A corrected address needs a **new approval** of the email (the PDF is unchanged) |
+| Double click / refresh on Send | One email: the unique delivery row stops the second request, the button disables itself, and the second request returns the first result |
+| The mail server accepted but the response was lost | The row stays `sending`, then becomes `delivery_not_confirmed`; a person checks the Sent folder and resolves it. Never resent automatically |
+| Bounce | Recorded by hand from the bounce email; owner and salesperson alerted. A corrected address needs a **new approval** of the email (the PDF is unchanged) |
 | Price was wrong and already sent | Mark version `superseded` → new version → approval → correction email that clearly references the old reference number |
 | Price validity ends before sending | Send blocked; re-approval required |
 | Database down at send time | Send blocked; the message says nothing was sent |
@@ -259,25 +266,24 @@ Every factual claim comes back with `{source: intake field | file + quote | libr
 
 - Approval reminders (after N hours, then daily; the backup approver is copied after M days).
 - Validity expiry: approved-but-unsent proposals past validity move to `expired`.
-- Stuck sends: `sending` for longer than 10 minutes → reconcile with Resend by email ID → `delivery_not_confirmed` + alert.
-- No `delivered` event within N hours → alert.
+- Stuck sends: `sending` for longer than 10 minutes → `delivery_not_confirmed` + alert (a person checks the Sent folder).
 - Failure alerts go to the admin by email **and** appear on the admin page. If email itself is failing, the admin page still shows it.
 
 ### Checkpoint 2.4 — Failure switch (email) and admin page
 
-- Failure switch adds forced email failure and forced webhook failure.
+- Failure switch adds forced email failure.
 - Admin page: failures with reference IDs and retry, AI cost by day/proposal/user against the budget, stuck or unconfirmed deliveries, users and roles, settings.
 
 ### Stage 2 Definition of Done (all on the deployed app)
 
 - [ ] A real inbox receives the approved PDF; its hash matches the approved version; the log rows exist (PRD test 6).
 - [ ] Sending an unapproved, superseded, expired or recipient-changed version is refused and logged; then a valid approval sends (PRD test 5).
-- [ ] PRD test 7 for PDF, approval, email and logging in turn: visible error, safe retry, **no duplicate email** (checked in the Resend dashboard and the inbox).
-- [ ] Bounce test with `bounced@resend.dev` → bounced state + alert.
-- [ ] Forged, duplicate and out-of-order webhook tests pass.
+- [ ] PRD test 7 for PDF, approval, email and logging in turn: visible error, safe retry, **no duplicate email** (checked in the receiving inbox and the sending mailbox's Sent folder).
+- [ ] Bounce test: send (test mode) to an allow-listed address that doesn't exist at a real mail provider, record the bounce from the bounce email → bounced state + alert.
+- [ ] Unconfirmed-send test: a send forced to fail after hand-over becomes `delivery_not_confirmed`, is resolved by a manager, and is never resent automatically.
 - [ ] Double-click / parallel-request send test sends one email.
 - [ ] Full Playwright suite for tests 1–7 passes on the deployed app (test mode on, invented clients); the evidence table is complete, with failed runs kept, plus their fix and retest.
-- [ ] Security review of the send path, webhooks and cron endpoints, with the findings fixed.
+- [ ] Security review of the send path and cron endpoints, with the findings fixed.
 - [ ] **Submission checkpoint:** app link, reviewer access (with their email on the test-mode allow-list), sample proposal for an invented client, testing table. The Loom and reflection can be recorded now.
 
 ---
@@ -290,7 +296,7 @@ Every factual claim comes back with `{source: intake field | file + quote | libr
 - Wrong price already sent → the link is revoked automatically during supersede.
 - Outcome tracking: Won / Lost / No response, reason, follow-up date, and follow-up reminders.
 - Reassign proposals (salesperson leaves) by a manager; logged.
-- Account management in the app: invite emails through Resend, a user and role screen for the admin, password reset, forced password change on first login.
+- Account management in the app: invite emails through the SMTP mailbox, a user and role screen for the admin, password reset, forced password change on first login.
 - Content library screen: company profile, case studies, rate card and standard terms, with version history. Changing any of them never alters frozen versions.
 - CSV export of the register and logs.
 
@@ -327,7 +333,7 @@ Every factual claim comes back with `{source: intake field | file + quote | libr
 
 ## Monthly running cost (estimate)
 
-**Now (pilot):** Vercel Hobby $0 · Supabase free $0 · Resend free $0 · Sentry free $0 · domain ~$1 · Claude ~$3–8 at around 50 proposals. **Total about $5–10/month.**
+**Now (pilot):** Vercel Hobby $0 · Supabase free $0 · SMTP mailbox $0 · Sentry free $0 · Claude ~$3–8 at around 50 proposals. **Total about $5–10/month.**
 
 **When the business relies on it daily:** Vercel Pro ~$20 · Supabase Pro ~$25 · the rest unchanged. **About $50–55/month.** Upgrade triggers are listed under "Hosting on free tiers".
 

@@ -1,6 +1,6 @@
 # Account and Environment Setup (Stage 0)
 
-Setup: **one environment**, a **public GitHub repo**, and **free tiers** (Vercel Hobby, Supabase free, Resend free). Claude cannot create accounts or handle secrets, so these steps are yours.
+Setup: **one environment**, a **public GitHub repo**, and **free tiers** (Vercel Hobby, Supabase free, an SMTP mailbox). Claude cannot create accounts or handle secrets, so these steps are yours.
 
 Never paste keys into chat. Put them in `.env.local` (local) and in Vercel's environment settings. The repository is public: never commit keys, client data, real proposals, terms or price lists.
 
@@ -36,12 +36,18 @@ git remote add origin https://github.com/<your-account>/<repo>.git
 2. Add the environment variables from `.env.example` to the **Production** environment.
 3. Hobby is for non-commercial use. Move to Pro before the business relies on the app day to day.
 
-## 5. Domain and email (start now — DNS can take a day)
+## 5. Email (SMTP)
 
-1. Decide the sending address, e.g. `proposals@<your-domain>`.
-2. At resend.com, open *Domains* → add the domain.
-3. Add the DNS records Resend shows (SPF, DKIM, and optionally DMARC) at the domain registrar.
-4. Wait for "Verified". Stage 2 cannot finish without it.
+Proposals are sent over SMTP from one business mailbox (decided 2026-12-30). With Gmail:
+
+1. Use (or create) the Gmail account that proposals should come from.
+2. Turn on 2-Step Verification, then create an **app password** (Google Account → Security → App passwords).
+3. Put these in `.env.local` and in Vercel (Production): `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`,
+   `SMTP_USER=<the address>`, `SMTP_PASSWORD=<the app password>`, `EMAIL_FROM=<the same address>`.
+   Never paste them into chat or commit them.
+4. The test-mode allow-list is set in the app (Admin → Settings), not here.
+
+SMTP only confirms that the mail server accepted the message. Bounces arrive in that mailbox and are recorded in the app by hand.
 
 ## 6. Sentry (error monitoring, free tier) — deferred
 

@@ -5,7 +5,9 @@ import { requireRole } from "@/lib/auth";
 import { aiSettingsSchema, missingRequiredSettings, snapshotFromRows, type AiSettingsValue } from "@/lib/settings/schema";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
+import { smtpConfig } from "@/lib/email/smtp";
 import { SettingsForms } from "./settings-forms";
+import { TestModeForm } from "./test-mode-form";
 
 export const metadata: Metadata = { title: "Settings · Proposals" };
 
@@ -37,6 +39,8 @@ async function SettingsContent() {
     logoUrl = signed?.signedUrl ?? null;
   }
   const missing = missingRequiredSettings(snapshot);
+  const testMode = (rows.find((r) => r.key === "test_mode")?.value ?? {}) as { enabled?: boolean; allowlist?: string[] };
+  const smtp = smtpConfig();
 
   return (
     <div className="space-y-6">
@@ -58,6 +62,12 @@ async function SettingsContent() {
           Still needed before proposals can be submitted: {missing.join(", ")}.
         </p>
       ) : null}
+      <TestModeForm
+        enabled={testMode.enabled !== false}
+        allowlist={Array.isArray(testMode.allowlist) ? testMode.allowlist : []}
+        smtpReady={smtp !== null}
+        fromAddress={smtp?.from ?? null}
+      />
       <SettingsForms snapshot={snapshot} ai={ai.success ? ai.data : AI_DEFAULTS} logoUrl={logoUrl} />
     </div>
   );

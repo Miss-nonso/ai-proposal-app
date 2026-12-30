@@ -4,8 +4,8 @@
  * only while expires_at is in the future, so it switches itself off.
  */
 
-/** Targets offered in Stage 1. Email and webhook arrive with sending in Stage 2. */
-export const FAILURE_TARGETS = ["ai", "pdf", "approval", "logging"] as const;
+/** Targets offered in the admin switch (SMTP has no webhooks, so "webhook" is not offered). */
+export const FAILURE_TARGETS = ["ai", "pdf", "approval", "logging", "email"] as const;
 export type FailureTarget = (typeof FAILURE_TARGETS)[number];
 
 export const FAILURE_TARGET_LABELS: Record<string, string> = {

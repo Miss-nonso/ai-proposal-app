@@ -1,0 +1,62 @@
+/**
+ * Pure helpers for outgoing email (no I/O, unit-tested).
+ */
+
+/** Strip characters that would break or inject into a header. */
+function headerText(s: string): string {
+  return s.replace(/[\r\n\t"<>\\]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** `"Ada Obi at Invented Studio" <proposals@example.com>`; the address is always the sending mailbox. */
+export function fromHeader(salesperson: string, company: string, address: string): string {
+  const name = [headerText(salesperson), headerText(company)].filter(Boolean).join(" at ").slice(0, 120);
+  return name ? `"${name}" <${address}>` : address;
+}
+
+/** `"Ada" <ada@client.example>` */
+export function addressHeader(name: string, address: string): string {
+  const n = headerText(name).slice(0, 120);
+  return n ? `"${n}" <${address}>` : address;
+}
+
+/** The domain used in Message-IDs: the sending mailbox's domain. */
+export function messageDomain(fromAddress: string): string {
+  const d = fromAddress.split("@")[1]?.trim().toLowerCase() ?? "";
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) throw new Error("EMAIL_FROM has no valid domain");
+  return d;
+}
+
+export type SmtpErrorLike = {
+  code?: string;
+  command?: string;
+  responseCode?: number;
+  response?: string;
+  message?: string;
+};
+
+export type SendOutcome = "failed" | "not_confirmed";
+
+// SMTP steps before the message content is handed over. A failure here means the
+// server did not accept anything, so trying again can't send a second copy.
+const BEFORE_HANDOVER = /^(CONN|EHLO|HELO|LHLO|STARTTLS|AUTH\b.*|MAIL FROM|RCPT TO|DATA)$/i;
+const SAFE_CODES = new Set(["ECONFIG", "EAUTH", "EDNS", "ECONNECTION", "ETLS", "EENVELOPE", "ENOAUTH", "EOAUTH2", "ESIMULATED"]);
+
+/**
+ * Was the message certainly not accepted ("failed", safe to try again), or is it
+ * unclear ("not_confirmed", a person must check the Sent folder)?
+ * Anything we can't place is treated as unclear.
+ */
+export function classifySmtpError(err: SmtpErrorLike): SendOutcome {
+  const command = (err.command ?? "").trim();
+  if (command && BEFORE_HANDOVER.test(command)) return "failed";
+  if (!command && err.code && SAFE_CODES.has(err.code)) return "failed";
+  // After the content was sent, an explicit rejection reply means it was not accepted.
+  if (typeof err.responseCode === "number" && err.responseCode >= 400 && err.responseCode < 600) return "failed";
+  return "not_confirmed";
+}
+
+/** A short, secret-free description for the log. */
+export function smtpErrorDetail(err: SmtpErrorLike): string {
+  const parts = [err.code, err.command, err.responseCode, (err.response ?? err.message ?? "").replace(/\s+/g, " ").slice(0, 300)];
+  return parts.filter((x) => x !== undefined && x !== "").join(" · ").slice(0, 500);
+}

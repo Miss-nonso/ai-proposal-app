@@ -25,11 +25,12 @@ Each row has a **proposed default** that the app will be built with until the ow
 | 17 | What if the salesperson leaves? | A manager can reassign their proposals (Stage 3); access is disabled at once | *Proposed* | |
 | 18 | Business timezone | Africa/Lagos | *Proposed* | |
 | 19 | Proposal reference format | `PRO-2026-0001` (year + running number) | *Proposed* | |
-| 20 | Sending domain and from-address | `proposals@<business-domain>`, display name "<Salesperson> at <Company>" | *Proposed* | |
+| 20 | Sending domain and from-address | SMTP from the business mailbox (no domain or Resend); display name "<Salesperson> at <Company>". No delivery or bounce events: the app records "accepted by the mail server", bounces are recorded by hand | SMTP only | User, 2026-12-30 |
 | 21 | Who is told about failed or unconfirmed sends? | The admin and the proposal owner, by email and on the admin page | *Proposed* | |
 | 22 | Monthly AI spend limit | $25/month in the Anthropic console; in-app daily ceiling $3; 5 regenerations per proposal per day | *Proposed* | |
 | 23 | Business contact and technical contact for failures | To be named | *Proposed* | |
 | 24 | Environments | One environment; an admin test-mode switch limits email to an allow-list until launch | One environment, public repo, free tiers | User, 2026-12-29 |
+| 26 | Test-mode allow-list | Kept in admin Settings (database), each change logged | Admin Settings | User, 2026-12-30 |
 | 25 | AI model for intake checks and drafts | Claude Sonnet 5.5, low effort, for both (see docs/AI_MODEL_COMPARISON.md). Cheaper fallback: Haiku 5.5 for intake checks | Sonnet 5.5, low effort, for both | User, 2026-12-30 |
 
 ## Content the owner needs to supply

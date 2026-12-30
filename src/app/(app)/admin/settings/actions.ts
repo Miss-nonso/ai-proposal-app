@@ -101,3 +101,38 @@ export async function removeLogo(): Promise<SettingsResult> {
   if (!("userId" in admin)) return admin;
   return save("business_profile", { logo_path: null }, admin.userId);
 }
+
+/** Test mode on/off and its allow-list (the database checks the addresses again and logs the change). */
+export async function saveTestMode(input: unknown): Promise<SettingsResult> {
+  const parsed = z
+    .object({
+      enabled: z.boolean(),
+      allowlist: z.array(z.string().trim().toLowerCase()).max(20, "At most 20 addresses."),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid request." };
+  const list = parsed.data.allowlist.filter(Boolean);
+  const bad = list.find((a) => !z.email().safeParse(a).success);
+  if (bad) return { ok: false, message: `“${bad}” is not a valid email address.` };
+  if (parsed.data.enabled && list.length === 0) {
+    return { ok: false, message: "With test mode on, add at least one address, or nothing can be sent." };
+  }
+  const admin = await requireAdmin();
+  if (!("userId" in admin)) return admin;
+
+  const supabase = await createUserClient();
+  const { error } = await supabase.rpc("admin_set_test_mode", { p_enabled: parsed.data.enabled, p_allowlist: list });
+  if (error) {
+    if (error.code === "22023") return { ok: false, message: error.message };
+    if (error.code === "42501") return { ok: false, message: "Only an admin can change test mode." };
+    const reported = await reportError(error, { area: "settings.test_mode", userId: admin.userId, path: "/admin/settings" });
+    return { ok: false, message: reported.message, reference: reported.reference };
+  }
+  revalidatePath("/admin/settings");
+  return {
+    ok: true,
+    message: parsed.data.enabled
+      ? "Saved. Email can only go to the addresses listed, with “[TEST]” in the subject."
+      : "Saved. Test mode is OFF: approved proposals (not marked Test) can now be sent to real clients.",
+  };
+}
