@@ -8,6 +8,7 @@ import { computeBasis } from "@/lib/draft/basis";
 import { loadAiState } from "@/lib/proposals/load-ai";
 import { loadFillState } from "@/lib/proposals/load-fill";
 import { loadCaseStudyChoice } from "@/lib/proposals/load-case-studies";
+import { loadRemovalRequest } from "@/lib/proposals/load-removal";
 import { STATUS_LABELS } from "@/lib/proposals/status";
 import { defaultStep, isStepKey, nextAction, trackStage, type StepContext } from "@/lib/proposals/steps";
 import { loadVersions } from "@/lib/versions/load";
@@ -18,6 +19,7 @@ import { ProposalHistory } from "./history";
 import { IntakeWorkspace } from "./intake-workspace";
 import { OutcomePanel, PreparedByOtherNotice } from "./outcome-panel";
 import { PreviewPanel } from "./preview-panel";
+import { RemovalPanel, RemovalRequestBanner } from "./removal-panel";
 import { ProposalSteps } from "./proposal-steps";
 
 // AI drafting runs as a server action on this page; allow for a slow model answer.
@@ -30,11 +32,12 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
   const { user, supabase } = await requireUserWithClient();
   const proposal = await loadProposalForEdit(supabase, user, id);
   if (!proposal) notFound();
-  const [aiState, versions, fill, caseStudyChoice] = await Promise.all([
+  const [aiState, versions, fill, caseStudyChoice, removalRequest] = await Promise.all([
     loadAiState(supabase, proposal.id),
     loadVersions(supabase, proposal.id),
     loadFillState(supabase, proposal.id),
     loadCaseStudyChoice(supabase, proposal.id),
+    loadRemovalRequest(supabase, proposal.id),
   ]);
   const fillableFiles = proposal.attachments.filter((a) => !a.is_internal && a.purpose !== "old_proposal" && (a.status === "read" || a.status === "partial") && a.extracted_chars > 0).length;
   const isOwner = proposal.ownerId === user.id;
@@ -86,6 +89,8 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
           </p>
         </div>
       </div>
+
+      {removalRequest ? <RemovalRequestBanner request={removalRequest} timeZone={proposal.timeZone} /> : null}
 
       <Suspense fallback={null}>
         <PreparedByOtherNotice supabase={supabase} proposalId={proposal.id} ownerId={proposal.ownerId} />
@@ -164,9 +169,20 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
             </Suspense>
           ),
           activity: (
-            <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-zinc-100" aria-label="Loading history" />}>
-              <ProposalHistory supabase={supabase} proposalId={proposal.id} timeZone={proposal.timeZone} />
-            </Suspense>
+            <div className="space-y-6">
+              <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-zinc-100" aria-label="Loading history" />}>
+                <ProposalHistory supabase={supabase} proposalId={proposal.id} timeZone={proposal.timeZone} />
+              </Suspense>
+              <RemovalPanel
+                proposalId={proposal.id}
+                reference={proposal.reference}
+                status={proposal.status}
+                request={removalRequest}
+                userId={user.id}
+                isAdmin={hasRole(user, "admin")}
+                timeZone={proposal.timeZone}
+              />
+            </div>
           ),
         }}
       />

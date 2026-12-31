@@ -378,9 +378,63 @@ What could break: the new layout could hide an action or a warning that the old 
 
 - Metrics against the baseline: hours per proposal, correction rounds, call-to-send days, win rate.
 - Backup and **restore drill** into a temporary throwaway Supabase project; deployment rollback runbook; manual sending fallback for staff if the app is down.
-- Retention: owner-set period, deletion on request (with a log entry that keeps the fact of deletion and drops the content), and a full data export for leaving.
-- Emergency stop: one admin switch that blocks all sending.
+- Removal on request with admin approval, restorable for 30 days (no time-based retention), and a full data export for leaving.
 - Data-protection review (Nigeria Data Protection Act, if it applies) by a qualified person — not a code task.
+- Emergency stop: deferred by the owner (DECISIONS 44).
+
+Order changed with the owner on 2026-12-31 (DECISIONS 40–46): Stage 4 starts before the 3.3 account tests; those
+tests and the Stage 3 sign-off run last. Backups come first, so there is a tested way back before anything can delete.
+
+### Checkpoint 4.1 — Backups, restore drill and runbooks
+
+- `npm run backup` (run by the owner on their own computer, weekly): `pg_dump` of the database (app tables and the
+  auth users) plus every file in private Storage, into a dated folder **outside the repository** (default
+  `~/proposal-backups/`). A manifest lists row counts and file hashes; the script checks them before it says "done".
+- `npm run restore -- <folder> <target database URL>`: refuses the live project's URL; restores into an empty,
+  throwaway Supabase project that the owner creates for the drill and deletes afterwards.
+- Restore drill: restore last week's backup, compare row counts and file hashes, open a restored PDF and check its
+  hash against its version. Time it.
+- `docs/RUNBOOK.md`: deployment rollback (Vercel "Instant rollback"; migrations only go forward, so each one is
+  written to be safe with the previous code), restore, and a manual sending fallback (download the approved PDF, send it
+  from the mailbox, record it in the app afterwards).
+
+What could break: a backup that looks complete but isn't (auth users, Storage files or functions missing) — the manifest
+check and the drill catch this; the dump containing real client data — it never goes into the repo or to any service,
+and `.gitignore` gets the folder name as a guard; restoring by mistake into the live project — the script refuses its URL;
+the free tier's connection limit during a dump — run at a quiet time; the drill project left running — delete it after.
+
+### Checkpoint 4.2 — Removal requests, 30-day restore, permanent deletion
+
+- Anyone who can see a proposal asks for its removal, with a reason. An admin approves or refuses (an admin may remove
+  directly, with a reason). Every step is a Postgres function that checks role and state and logs it.
+- Approved: the proposal is hidden from the register, lists, alerts, reminders and exports; its private client link stops
+  (as "withdrawn"); a pending review is withdrawn and an approved, unsent version is superseded (sent versions keep their
+  history); nothing can be sent. Removal is refused while a send is in progress or unconfirmed. Admins see a "Removed"
+  list (Admin → Removals) with who, when, why and the date it will be deleted, and can restore it within 30 days; it
+  comes back as Draft if a review or approval was cancelled, otherwise in its earlier status.
+- After 30 days the daily job deletes it permanently: intake, drafts, versions, PDFs and uploaded files, deliveries and
+  links. A small stub (ID, reference, removal dates) stays so the append-only event log, which keeps every entry
+  (DECISIONS 43), still points at something and the reference number is never reused. The stub keeps the outcome for
+  counts and drops the client name. Permanent deletion is off (`PURGE_REMOVED_PROPOSALS` unset) until the restore drill
+  (4.1, M5) has passed; until then removed proposals past 30 days stay hidden.
+
+What could break: deleting too much (another proposal's files, or a proposal still in use) — deletion goes by proposal ID
+only, re-checks the state and the 30 days in the database, and the DB tests plant a second proposal that must survive;
+the event log's foreign key — handled by the stub, never by changing the log; Storage and database getting out of step
+(files deleted, rows not, or the reverse) — files are deleted first and the job retries what's left; a proposal with a send
+in progress — removal is refused while a send is unconfirmed; register counts and metrics changing when proposals
+disappear — they count removed ones separately.
+
+### Checkpoint 4.3 — Metrics against the baseline
+
+- A metrics page for managers and admins, by month: proposals created and sent, days from the call to the send
+  (`call_date` to the first accepted delivery), correction rounds (versions and returns before approval), win rate
+  (Won ÷ decided outcomes), and hours per proposal from an optional "About how long did this take?" asked at submission.
+  Test proposals are left out. The owner's baseline numbers (DECISIONS → Baseline) are shown beside each measure.
+- Register: a "created / sent between" date filter for looking back.
+
+What could break: misleading numbers from small samples or missing call dates — each measure shows how many proposals it
+is based on; slow queries on the free tier — computed per month with indexes, not row by row.
 
 ## STAGE 5 — Handover
 

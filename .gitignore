@@ -55,3 +55,6 @@ next-env.d.ts
 
 # Paid model-comparison output (npm run ai:compare)
 /ai-compare-out/
+
+# Backups hold client data and password hashes; the script refuses folders inside the repo (docs/RUNBOOK.md)
+proposal-backups/

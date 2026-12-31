@@ -12,6 +12,8 @@
     "db:migrate": "node --env-file=.env scripts/db-migrate.mjs",
     "user:roles": "node --env-file=.env scripts/set-user-roles.mjs",
     "db:test": "node --env-file=.env scripts/db-test.mjs",
+    "backup": "node --env-file=.env scripts/backup.mjs",
+    "restore": "node --env-file=.env --env-file=.env.restore scripts/restore.mjs",
     "ai:compare": "node --env-file=.env node_modules/vitest/vitest.mjs run --config vitest.eval.config.ts"
   },
   "dependencies": {

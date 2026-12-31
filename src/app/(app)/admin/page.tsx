@@ -138,6 +138,12 @@ async function AdminContent() {
           </a>{" "}
           — approval rule, reminders, time zone, test mode and AI limits.
         </p>
+        <p className="mt-1 text-sm">
+          <a href="/admin/removals" className="font-medium text-zinc-900 underline">
+            Removals
+          </a>{" "}
+          — removal requests waiting for a decision, and removed proposals (restorable for 30 days).
+        </p>
       </div>
 
       <section>
