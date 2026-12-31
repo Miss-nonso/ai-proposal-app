@@ -15,6 +15,7 @@ import {
   type StatusFilter,
 } from "@/lib/register/filter";
 import { loadRegister, REGISTER_LIMIT } from "@/lib/register/load";
+import { followUpDue, OUTCOME_LABELS, OUTCOMES, outcomeText } from "@/lib/proposals/outcome";
 import { totalsText } from "@/lib/versions/content";
 import { createProposal } from "./proposals/actions";
 
@@ -46,6 +47,12 @@ function statusTone(status: string): string {
   if (status === "changes_requested" || status === "needs_information") return "bg-amber-100 text-amber-900";
   if (status === "bounced" || status === "delivery_not_confirmed" || status === "expired") return "bg-red-100 text-red-800";
   return "bg-zinc-100 text-zinc-700";
+}
+
+function outcomeTone(outcome: string): string {
+  if (outcome === "won") return "text-emerald-700";
+  if (outcome === "lost") return "text-red-700";
+  return "text-zinc-600";
 }
 
 function centsInput(c: number | null): string {
@@ -87,6 +94,20 @@ function Filters({ f, owners, showOwner }: { f: RegisterFilters; owners: Array<[
                 {label}
               </option>
             ))}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="r-outcome" className={labelCls}>
+          Outcome
+        </label>
+        <select id="r-outcome" name="outcome" defaultValue={f.outcome} className={field}>
+          <option value="">Any</option>
+          <option value="open">Sent, no outcome yet</option>
+          {OUTCOMES.map((o) => (
+            <option key={o} value={o}>
+              {OUTCOME_LABELS[o]}
+            </option>
+          ))}
         </select>
       </div>
       {showOwner ? (
@@ -163,6 +184,10 @@ function Filters({ f, owners, showOwner }: { f: RegisterFilters; owners: Array<[
           <input type="checkbox" name="tests" value="hide" defaultChecked={f.hideTests} className="h-4 w-4 rounded border-zinc-300" />
           Hide test proposals
         </label>
+        <label className="flex items-center gap-1.5 text-sm text-zinc-700">
+          <input type="checkbox" name="due" value="1" defaultChecked={f.followUpDue} className="h-4 w-4 rounded border-zinc-300" />
+          Follow-up due
+        </label>
         <button type="submit" className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700">
           Apply
         </button>
@@ -194,6 +219,8 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
   const shown = applyFilters(rows, filters, today);
   const owners = [...new Map(rows.map((r) => [r.ownerId, r.ownerName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { timeZone, dateStyle: "medium" });
+  // Follow-up dates are calendar dates in the business time zone already.
+  const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 
   return (
     <div className="space-y-6">
@@ -272,6 +299,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
                         <td className="px-3 py-3 text-zinc-700">{r.ownerName}</td>
                         <td className="px-3 py-3">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusTone(r.status)}`}>{STATUS_LABELS[r.status] ?? r.status}</span>
+                          {r.outcome ? <div className={`mt-1 text-xs font-medium ${outcomeTone(r.outcome)}`}>{outcomeText(r.outcome, r.outcomeReason)}</div> : null}
                         </td>
                         <td className="px-3 py-3 text-zinc-700">
                           {r.version ? (
@@ -289,7 +317,15 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
                         <td className="px-3 py-3 text-zinc-700" title={`Created ${fmt(r.createdAt)} · updated ${fmt(r.updatedAt)}`}>
                           {age === 0 ? "today" : `${age} d`}
                         </td>
-                        <td className="px-5 py-3 text-zinc-700">{nextAction(r.status).label}</td>
+                        <td className="px-5 py-3 text-zinc-700">
+                          {nextAction(r.status, r.outcome).label}
+                          {r.followUpOn && nextAction(r.status, r.outcome).key === "follow_up" ? (
+                            <div className={`text-xs ${followUpDue(r, today) ? "font-medium text-amber-900" : "text-zinc-500"}`}>
+                              {followUpDue(r, today) ? "Due " : "On "}
+                              {fmtDay(r.followUpOn)}
+                            </div>
+                          ) : null}
+                        </td>
                       </tr>
                     );
                   })}
@@ -314,7 +350,13 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
                         {r.isTest ? " · TEST" : ""}
                       </div>
                       {r.totals.length ? <div className="text-sm text-zinc-800">{totalsText(r.totals).join(" · ")}</div> : null}
-                      <div className="text-xs text-zinc-600">Next: {nextAction(r.status).label}</div>
+                      {r.outcome ? <div className={`text-xs font-medium ${outcomeTone(r.outcome)}`}>{outcomeText(r.outcome, r.outcomeReason)}</div> : null}
+                      <div className="text-xs text-zinc-600">
+                        Next: {nextAction(r.status, r.outcome).label}
+                        {r.followUpOn && nextAction(r.status, r.outcome).key === "follow_up"
+                          ? ` · ${followUpDue(r, today) ? "due" : "on"} ${fmtDay(r.followUpOn)}`
+                          : ""}
+                      </div>
                     </Link>
                   </li>
                 );

@@ -2,6 +2,7 @@ import "server-only";
 import type { UserClient } from "@/lib/ai/run";
 import type { LineItem, PricingType } from "@/lib/intake/types";
 import { createServiceClient } from "@/lib/supabase/admin";
+import { isOutcome } from "@/lib/proposals/outcome";
 import { versionTotals, type VersionTotal } from "@/lib/versions/content";
 import type { RegisterRow } from "./filter";
 
@@ -19,6 +20,9 @@ type RawRow = {
   pricing_type: string | null;
   items: Array<Omit<LineItem, "unit_price_cents" | "unit_price_max_cents"> & { unit_price_cents: number | string | null; unit_price_max_cents: number | string | null }>;
   latest_version: { number: number; state: string; submitted_at: string; totals: VersionTotal[] } | null;
+  outcome: string | null;
+  outcome_reason: string | null;
+  follow_up_on: string | null;
 };
 
 /**
@@ -61,6 +65,9 @@ export async function loadRegister(supabase: UserClient): Promise<{ rows: Regist
       version: v ? { number: v.number, state: v.state, submittedAt: v.submitted_at } : null,
       totals: frozen ? v!.totals : versionTotals({ pricing_type: (r.pricing_type ?? "") as PricingType | "" }, lines),
       totalsFrozen: frozen,
+      outcome: isOutcome(r.outcome) ? r.outcome : null,
+      outcomeReason: r.outcome_reason,
+      followUpOn: r.follow_up_on,
     };
   });
   return { rows, capped: raw.length >= REGISTER_LIMIT };

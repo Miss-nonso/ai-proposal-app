@@ -4,6 +4,7 @@
  * which rows load; nothing here widens access).
  */
 import { parseMoney } from "@/lib/intake/parse";
+import { followUpDue, isOutcome, SENT_STATUSES, type Outcome } from "@/lib/proposals/outcome";
 import type { VersionTotal } from "@/lib/versions/content";
 
 export type RegisterRow = {
@@ -21,6 +22,11 @@ export type RegisterRow = {
   /** Totals per billing type (never added together). Frozen totals when a version is open. */
   totals: VersionTotal[];
   totalsFrozen: boolean;
+  /** Sales outcome (kept apart from the delivery status). */
+  outcome: Outcome | null;
+  outcomeReason: string | null;
+  /** Next follow-up date (YYYY-MM-DD, business time zone). */
+  followUpOn: string | null;
 };
 
 export type NextAction = { key: NextActionKey; label: string; who: "salesperson" | "manager" | "none" };
@@ -38,8 +44,8 @@ export const NEXT_ACTION_LABELS: Record<NextActionKey, string> = {
   none: "Nothing to do",
 };
 
-/** The next step is decided by code from the status alone. */
-export function nextAction(status: string): NextAction {
+/** The next step is decided by code from the status (and, once sent, the outcome). */
+export function nextAction(status: string, outcome: string | null = null): NextAction {
   const make = (key: NextActionKey, who: NextAction["who"]): NextAction => ({ key, label: NEXT_ACTION_LABELS[key], who });
   switch (status) {
     case "needs_information":
@@ -58,7 +64,7 @@ export function nextAction(status: string): NextAction {
       return make("fix_delivery", "salesperson");
     case "accepted_by_provider":
     case "delivered":
-      return make("follow_up", "salesperson");
+      return outcome === "won" || outcome === "lost" ? make("none", "none") : make("follow_up", "salesperson");
     case "expired":
       return make("resubmit", "salesperson");
     default:
@@ -104,6 +110,10 @@ export type RegisterFilters = {
   action: NextActionKey | "";
   hideTests: boolean;
   sort: "updated" | "oldest" | "amount";
+  /** Sales outcome: won, lost, no_response, or "open" (sent with no outcome yet). */
+  outcome: Outcome | "open" | "";
+  /** Only proposals whose follow-up date is today or past. */
+  followUpDue: boolean;
 };
 
 export type ParsedFilters = { filters: RegisterFilters; problems: string[] };
@@ -131,6 +141,7 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
   };
 
   const owner = one(sp.owner);
+  const outcome = one(sp.outcome);
   return {
     filters: {
       q: one(sp.q).trim().slice(0, 100),
@@ -144,6 +155,8 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
       action: action in NEXT_ACTION_LABELS ? (action as NextActionKey) : "",
       hideTests: one(sp.tests) === "hide",
       sort: sort === "oldest" || sort === "amount" ? sort : "updated",
+      outcome: outcome === "open" || isOutcome(outcome) ? outcome : "",
+      followUpDue: one(sp.due) === "1",
     },
     problems,
   };
@@ -180,7 +193,10 @@ export function applyFilters(rows: RegisterRow[], f: RegisterFilters, today: str
     if (f.version === "one" && r.version?.number !== 1) return false;
     if (f.version === "several" && !(r.version && r.version.number >= 2)) return false;
     if (f.olderThanDays !== null && ageInDays(r.createdAt, today) < f.olderThanDays) return false;
-    if (f.action && nextAction(r.status).key !== f.action) return false;
+    if (f.action && nextAction(r.status, r.outcome).key !== f.action) return false;
+    if (f.outcome === "open" && !((SENT_STATUSES as readonly string[]).includes(r.status) && r.outcome === null)) return false;
+    if (f.outcome && f.outcome !== "open" && r.outcome !== f.outcome) return false;
+    if (f.followUpDue && !followUpDue(r, today)) return false;
     return true;
   });
 
@@ -192,5 +208,5 @@ export function applyFilters(rows: RegisterRow[], f: RegisterFilters, today: str
 }
 
 export function hasActiveFilters(f: RegisterFilters): boolean {
-  return !!(f.q || f.status || f.owner || f.minCents !== null || f.maxCents !== null || f.version || f.olderThanDays !== null || f.action || f.hideTests);
+  return !!(f.q || f.status || f.owner || f.minCents !== null || f.maxCents !== null || f.version || f.olderThanDays !== null || f.action || f.hideTests || f.outcome || f.followUpDue);
 }

@@ -309,7 +309,7 @@ Decided with the owner on 2026-12-31 (DECISIONS rows 27–29).
 - The link is created **at submission** and printed in the frozen client email, so the approver approves the exact URL. It is **inactive until the mail server accepts the email**; before that it shows "not available".
 - Long random token (32 bytes, URL-safe). Only its SHA-256 hash is stored. The raw token exists only in the frozen email body, which only the owner and managers can read.
 - The page shows the frozen approved PDF (served by the server, never rebuilt), the reference, validity and the salesperson's contact. Visits change nothing and are never reported as "client read" (mail scanners open links too).
-- **Expiry:** the end of the version's "Valid until" date in the business time zone. An expired link shows a polite notice with no price and a "request a new link" button. The request (rate-limited) alerts the owner. A new link needs the owner or a manager to issue it; it is sent in a short link email and logged.
+- **Expiry:** the end of the version's "Valid until" date in the business time zone. An expired link shows a polite notice with no price and a "request a new link" button. The request (rate-limited, once a day) alerts the owner. Because the prices have expired too, a new link comes with a new version: the owner reopens, updates the dates, and submits it for approval (as built and tested in 3.1).
 - **Replaced:** when a newer version is sent, the old link says the proposal was replaced (no price, no file).
 - **Revoked:** a revoke button (owner or manager, logged). Reopening a sent version (wrong price) revokes its link automatically in the same transaction.
 - **Access log:** time and browser type only; no IP address. Shown to the owner and managers on the version page.
@@ -320,6 +320,15 @@ Decided with the owner on 2026-12-31 (DECISIONS rows 27–29).
 - Outcome on a sent proposal: Won / Lost / No response, a reason, and the next follow-up date. All logged through Postgres functions.
 - Follow-up reminders through the 5-minute job and alert emails (from 2.3).
 - A manager reassigns a salesperson's proposals (one or all) to another active salesperson; logged. Reassigning never changes a frozen version.
+
+Decided with the owner on 2026-12-31 (DECISIONS rows 30–33).
+
+- **Outcome** (owner salesperson or a manager, sent proposals only): Won, Lost or No response. Lost and No response need a reason from a fixed list; "other" needs a note. It can be changed later; each change is logged with the previous values. Won or Lost clears the follow-up date. The outcome is kept apart from the delivery status, so the send history stays as it was.
+- **Follow-up date** (sent proposals with no outcome, or No response): today to a year ahead, business time zone. At 09:00 business time on that date the owner gets one alert (in app and by email); 3 days later, if nothing changed, managers get one. If the owner's account is disabled, managers are alerted on the day.
+- **Reassign** (managers): one proposal, or all of a salesperson's proposals (including a disabled salesperson's), to another active salesperson. Refused while a send is in progress or unconfirmed (resolve it first); a bulk move skips those and says how many. Each move is logged on the proposal and alerts the new owner. Frozen versions are never changed: a version in review or approved keeps its signature and reply-to address, the new owner sees a warning, and sends use the From name of the person who prepared the version.
+- **Register:** shows the outcome and follow-up date, filters by outcome and "follow-up due", and the next step is "Nothing to do" once a proposal is Won or Lost.
+
+What could break: the register function changes shape (it must be dropped and recreated in one migration); the scheduled checks are redefined (copy of 0015 plus one step), so a mistake there stops all reminders; a reassigned proposal must not leave the old owner able to edit it, or the new owner unable to; the From name at send time changes from the current owner to the version's preparer.
 
 ### Checkpoint 3.3 — Account management in the app
 

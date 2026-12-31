@@ -13,6 +13,7 @@ import { ApprovalPanel } from "./approval-panel";
 import { AttachmentsPanel } from "./attachments-panel";
 import { ProposalHistory } from "./history";
 import { IntakeWorkspace } from "./intake-workspace";
+import { OutcomePanel, PreparedByOtherNotice } from "./outcome-panel";
 import { PreviewPanel } from "./preview-panel";
 
 // AI drafting runs as a server action on this page; allow for a slow model answer.
@@ -54,6 +55,10 @@ async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }
           </p>
         </div>
       </div>
+
+      <Suspense fallback={null}>
+        <PreparedByOtherNotice supabase={supabase} proposalId={proposal.id} ownerId={proposal.ownerId} />
+      </Suspense>
 
       {!proposal.canEdit ? (
         <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
@@ -100,6 +105,10 @@ async function ProposalWorkspace({ params }: { params: Promise<{ id: string }> }
         timeZone={proposal.timeZone}
         initialRevision={proposal.revision}
       />
+
+      <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-zinc-100" aria-label="Loading outcome" />}>
+        <OutcomePanel supabase={supabase} user={user} proposalId={proposal.id} timeZone={proposal.timeZone} today={today} />
+      </Suspense>
 
       <PreviewPanel
         proposalId={proposal.id}

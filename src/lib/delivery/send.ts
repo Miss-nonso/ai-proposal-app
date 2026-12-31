@@ -82,12 +82,14 @@ export async function sendApprovedVersion(supabase: UserClient, userId: string, 
   try {
     const { data: v, error: vErr } = await admin
       .from("proposal_versions")
-      .select("id, number, pdf_path, pdf_sha256, recipient_email, recipient_name, reply_to, email_body, snapshot, proposals (reference, owner_id)")
+      .select("id, number, created_by, pdf_path, pdf_sha256, recipient_email, recipient_name, reply_to, email_body, snapshot, proposals (reference)")
       .eq("id", versionId)
       .single();
     if (vErr) throw vErr;
-    const p = v.proposals as unknown as { reference: string; owner_id: string };
-    const { data: owner } = await admin.from("profiles").select("full_name").eq("id", p.owner_id).maybeSingle();
+    const p = v.proposals as unknown as { reference: string };
+    // The From name is the person who prepared (and signed) this version, even if the proposal
+    // was reassigned since, so the header matches the frozen signature (DECISIONS row 32).
+    const { data: preparer } = await admin.from("profiles").select("full_name").eq("id", v.created_by).maybeSingle();
     const company = String((v.snapshot as { settings?: { profile?: { company_name?: string } } })?.settings?.profile?.company_name ?? "");
 
     const [{ data: forced, error: swErr }, { data: loseOutcomeRaw, error: sw2Err }] = await Promise.all([
@@ -112,7 +114,7 @@ export async function sendApprovedVersion(supabase: UserClient, userId: string, 
 
     smtpStarted = true;
     const result = await sendEmail(cfg, {
-      from: fromHeader(owner?.full_name ?? "", company, cfg.from),
+      from: fromHeader(preparer?.full_name ?? "", company, cfg.from),
       to: addressHeader(v.recipient_name, v.recipient_email),
       replyTo: v.reply_to,
       subject: start.subject!,

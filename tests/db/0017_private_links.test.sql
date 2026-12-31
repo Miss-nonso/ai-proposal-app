@@ -149,7 +149,15 @@ begin
     raise exception 'FAIL: link not usable after the send %', r;
   end if;
   perform pg_temp.as_system();
-  select * into vis from public.link_visits order by visited_at desc, id limit 1;
+  -- Visits in one transaction share now(), so pick the post-send visit by its outcome, not by time.
+  select * into vis from public.link_visits
+   where link_id = (select id from public.proposal_links where version_id = (select v::uuid from t where k = 'a'))
+     and outcome = 'ok';
+  if (select count(*) from public.link_visits
+       where link_id = (select id from public.proposal_links where version_id = (select v::uuid from t where k = 'a'))
+         and outcome = 'ok') <> 1 then
+    raise exception 'FAIL: expected exactly one ok visit';
+  end if;
   if vis.browser <> 'Firefox 130 script' or vis.outcome <> 'ok' then raise exception 'FAIL: visit not logged or not cleaned: %', vis.browser; end if;
   if exists (select 1 from information_schema.columns where table_name = 'link_visits' and column_name ~ 'ip|addr') then
     raise exception 'FAIL: visits store an address';

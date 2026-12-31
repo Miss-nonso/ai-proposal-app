@@ -16,6 +16,9 @@ const row = (over: Partial<RegisterRow>): RegisterRow => ({
   version: null,
   totals: [],
   totalsFrozen: false,
+  outcome: null,
+  outcomeReason: null,
+  followUpOn: null,
   ...over,
 });
 
@@ -98,5 +101,37 @@ describe("failure switch", () => {
     expect(simulatedFailureMessage(pg("Simulated failure: event logging (failure switch is on)"))).toMatch(/could not be written to the log .* not carried out/);
     expect(simulatedFailureMessage(pg("duplicate key value"))).toBeNull();
     expect(isSimulatedFailure(pg("something else", "PX503"))).toBe(true);
+  });
+});
+
+describe("register outcomes and follow-ups", () => {
+  const sent = (over: Partial<RegisterRow>) => row({ status: "accepted_by_provider", ...over });
+  const rows = [
+    sent({ reference: "PRO-2026-0101", outcome: "won" }),
+    sent({ reference: "PRO-2026-0102", outcome: "lost", outcomeReason: "price" }),
+    sent({ reference: "PRO-2026-0103", outcome: "no_response", outcomeReason: "went_quiet", followUpOn: "2026-12-29" }),
+    sent({ reference: "PRO-2026-0104", followUpOn: "2026-12-30" }),
+    sent({ reference: "PRO-2026-0105", followUpOn: "2026-12-31" }),
+    row({ reference: "PRO-2026-0106", status: "draft" }),
+  ];
+  const refs = (sp: Record<string, string>) => applyFilters(rows, parseFilters(sp).filters, TODAY).map((r) => r.reference).sort();
+
+  it("filters by outcome, and 'open' means sent with no outcome yet", () => {
+    expect(refs({ outcome: "won" })).toEqual(["PRO-2026-0101"]);
+    expect(refs({ outcome: "no_response" })).toEqual(["PRO-2026-0103"]);
+    expect(refs({ outcome: "open" })).toEqual(["PRO-2026-0104", "PRO-2026-0105"]);
+    expect(parseFilters({ outcome: "maybe" }).filters.outcome).toBe("");
+  });
+
+  it("shows follow-ups due today or overdue, never for won or lost", () => {
+    expect(refs({ due: "1" })).toEqual(["PRO-2026-0103", "PRO-2026-0104"]);
+  });
+
+  it("has nothing to do once a proposal is won or lost", () => {
+    expect(nextAction("accepted_by_provider", "won").key).toBe("none");
+    expect(nextAction("accepted_by_provider", "lost").key).toBe("none");
+    expect(nextAction("accepted_by_provider", "no_response").key).toBe("follow_up");
+    expect(nextAction("accepted_by_provider").key).toBe("follow_up");
+    expect(refs({ action: "follow_up" })).toEqual(["PRO-2026-0103", "PRO-2026-0104", "PRO-2026-0105"]);
   });
 });

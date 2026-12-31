@@ -35,6 +35,10 @@ Each row has a **proposed default** that the app will be built with until the ow
 | 27 | How does the private proposal link get into the approved email? | Created at submission and printed in the frozen email, so the approver approves the exact URL; inactive until the mail server accepts the email | Created at submission | User, 2026-12-31 |
 | 28 | When does a private link stop working? | At the end of the "Valid until" date (business time zone); expired links show no price and offer "request a new link" | When the price expires | User, 2026-12-31 |
 | 29 | What does the link access log record? | Time and browser type only; no IP address. Never reported as "client read" | Time and browser type only | User, 2026-12-31 |
+| 30 | How is the reason for Lost or No response recorded? | A fixed list plus an optional note ("other" needs a note). Lost: price, timing, chose another supplier, no budget, scope changed, other. No response: went quiet, contact left, other | Fixed list + note | User, 2026-12-31 |
+| 31 | Can an outcome be changed? | Yes, by the owner or a manager; each change is logged with the previous values | Yes, logged | User, 2026-12-31 |
+| 32 | Reassigning a proposal whose version is in review or approved but unsent | The frozen version is untouched; the new owner is warned it is signed by the previous salesperson and replies go to them, and reopens to change it. Sends use the From name of whoever prepared the version | Keep it, warn | User, 2026-12-31 |
+| 33 | Follow-up reminders | One alert (in app and by email) to the owner at 09:00 business time on the follow-up date; if there is still no outcome or new date 3 days later, one alert to managers. If the owner's account is disabled, managers are alerted on the day | 09:00 to the owner, managers after 3 days | User, 2026-12-31 |
 
 ## Content the owner needs to supply
 
