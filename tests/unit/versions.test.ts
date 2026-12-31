@@ -41,6 +41,17 @@ describe("client email", () => {
     const plain = buildClientEmail({ intake, reference: "PRO-2026-0003", salespersonName: "S", companyName: "C", replaces: null });
     expect(plain.subject).toBe("Proposal for Invented Ltd");
   });
+  it("prints the private link and the date it works until, in both the first and the correction email", () => {
+    const intake = { ...emptyIntake(), company_name: "Invented Ltd", contact_name: "Ada Obi", client_email: "ada@invented.example" };
+    const link = { url: "https://app.example/p/" + "a".repeat(43), until: "30 January 2027" };
+    const first = buildClientEmail({ intake, reference: "PRO-2026-0004", salespersonName: "S", companyName: "C", link });
+    expect(first.body).toContain(`You can also view it online here until 30 January 2027: ${link.url}`);
+    expect(first.body).toContain("attached to this email as a PDF");
+    const corr = buildClientEmail({ intake, reference: "PRO-2026-0004", salespersonName: "S", companyName: "C", link, replaces: { number: 1, sentOn: "1 January 2027" } });
+    expect(corr.body).toContain(link.url);
+    const none = buildClientEmail({ intake, reference: "PRO-2026-0004", salespersonName: "S", companyName: "C" });
+    expect(none.body).not.toContain("online");
+  });
 });
 
 describe("price warnings", () => {

@@ -10,8 +10,9 @@ import { NextResponse, type NextRequest } from "next/server";
  * action and route handler checks the user and role again on the server, and
  * row-level security checks again in the database.
  */
-// Cron endpoints check their own bearer secret.
-const PUBLIC_PATHS = ["/login", "/api/health", "/api/cron"];
+// Cron endpoints check their own bearer secret. Private proposal links (/p/<token>)
+// are for clients: the token is the credential, checked in the database.
+const PUBLIC_PATHS = ["/login", "/api/health", "/api/cron", "/p"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -62,7 +63,14 @@ export async function proxy(request: NextRequest) {
   response.headers.set("X-Frame-Options", sameOriginFrame ? "SAMEORIGIN" : "DENY");
   if (sameOriginFrame) response.headers.set("Content-Security-Policy", "frame-ancestors 'self'");
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (path.startsWith("/p/")) {
+    // Never leak the token to other sites, and keep client pages out of search engines.
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Cache-Control", "private, no-store");
+  } else {
+    response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  }
   return response;
 }
 

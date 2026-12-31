@@ -9,7 +9,8 @@ import { snapshotFromRows } from "@/lib/settings/schema";
 import { totalsText } from "@/lib/versions/content";
 import { loadVersion } from "@/lib/versions/load";
 import { DecisionForm } from "./decision-form";
-import { BounceForm, ReaddressForm, ResolveForm } from "./delivery-actions";
+import { LINK_STATUS_LABELS, linkStatus } from "@/lib/links/status";
+import { BounceForm, ReaddressForm, ResolveForm, RevokeLinkButton } from "./delivery-actions";
 
 export const metadata: Metadata = { title: "Proposal version · Proposals" };
 
@@ -42,16 +43,26 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
   const { user, supabase } = await requireUserWithClient();
   const v = await loadVersion(supabase, id, versionId);
   if (!v) notFound();
-  const [{ data: settingRows, error }, { data: deliveries, error: dErr }] = await Promise.all([
+  const [{ data: settingRows, error }, { data: deliveries, error: dErr }, { data: link, error: lErr }] = await Promise.all([
     supabase.from("app_settings").select("key, value"),
     supabase
       .from("deliveries")
       .select("id, recipient_email, state, attempt, is_test, subject, message_id, error, outcome_note, resolved_at, created_at, updated_at, accepted_at")
       .eq("version_id", versionId)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("proposal_links")
+      .select("id, expires_at, revoked_at, revoke_reason, last_request_at, created_at")
+      .eq("version_id", versionId)
+      .maybeSingle(),
   ]);
   if (error) throw error;
   if (dErr) throw dErr;
+  if (lErr) throw lErr;
+  const { data: visits, error: visErr } = link
+    ? await supabase.from("link_visits").select("id, visited_at, what, outcome, browser").eq("link_id", link.id).order("visited_at", { ascending: false }).limit(20)
+    : { data: [], error: null };
+  if (visErr) throw visErr;
   const settings = snapshotFromRows(settingRows ?? []);
   const tz = settings.timeZone;
   const fmt = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" });
@@ -66,6 +77,7 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
   const canSend = mayAct && v.state === "approved" && v.isLatest && v.proposalStatus === "approved" && !expired && !openDelivery;
   const isOwner = v.ownerId === user.id && hasRole(user, "salesperson");
   const canReaddress = isOwner && v.state === "approved" && v.isLatest && v.proposalStatus === "bounced" && !expired;
+  const lStatus = link ? linkStatus(link, (deliveries ?? []).some((d) => d.state === "accepted_by_provider")) : null;
 
   return (
     <div className="space-y-6">
@@ -211,6 +223,35 @@ async function VersionContent({ params }: { params: Promise<{ id: string; versio
                 ))}
               </ul>
               <p className="text-xs text-zinc-500">“Accepted” means the mail server took the email. SMTP can’t confirm it reached the inbox. Bounces arrive as emails in the sending mailbox; record them here.</p>
+            </section>
+          ) : null}
+          {link && lStatus ? (
+            <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5">
+              <h2 className="text-base font-semibold text-zinc-900">Private link</h2>
+              <dl>
+                <Row label="Status">{LINK_STATUS_LABELS[lStatus]}</Row>
+                <Row label="Works until">{fmt(link.expires_at)}</Row>
+                {link.revoked_at ? <Row label="Stopped">{fmt(link.revoked_at)}</Row> : null}
+                {link.last_request_at ? <Row label="Client asked">For an updated proposal, {fmt(link.last_request_at)}</Row> : null}
+              </dl>
+              <p className="text-xs text-zinc-500">
+                The link is in the email above. Visits are listed for checking only: mail scanners open links too, so a visit doesn’t mean the client read it.
+              </p>
+              {visits && visits.length ? (
+                <ul className="divide-y divide-zinc-100 text-sm">
+                  {visits.map((x) => (
+                    <li key={x.id} className="flex flex-wrap gap-x-3 py-1">
+                      <span className="text-zinc-500">{fmt(x.visited_at)}</span>
+                      <span>{x.what === "pdf" ? "Opened the PDF" : x.what === "request" ? "Asked for an updated proposal" : "Opened the page"}</span>
+                      <span className="text-zinc-500">{x.browser}</span>
+                      {x.outcome !== "ok" && x.outcome !== "requested" ? <span className="text-zinc-500">({x.outcome.replace("_", " ")})</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-zinc-600">No visits yet.</p>
+              )}
+              {mayAct && !link.revoked_at ? <RevokeLinkButton linkId={link.id} /> : null}
             </section>
           ) : null}
         </div>

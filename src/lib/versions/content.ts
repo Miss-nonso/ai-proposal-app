@@ -19,8 +19,9 @@ export function greetingName(intake: Pick<Intake, "greeting_name" | "contact_nam
 }
 
 /**
- * The client email, following assets/client-email-template.md. Until client
- * links exist (Stage 3) the approved PDF is attached instead of linked.
+ * The client email, following assets/client-email-template.md. The approved PDF is
+ * attached, and (from Stage 3) a private link to view it online is printed too, so
+ * the approver approves the exact URL.
  */
 export function buildClientEmail(x: {
   intake: Pick<Intake, "greeting_name" | "contact_name" | "company_name" | "client_email">;
@@ -29,13 +30,17 @@ export function buildClientEmail(x: {
   companyName: string;
   /** The last version the mail server accepted for this client, when this one corrects it. */
   replaces?: { number: number; sentOn: string } | null;
+  /** The private link and the date it works until (formatted for the client). */
+  link?: { url: string; until: string } | null;
 }): ClientEmail {
   const name = greetingName(x.intake);
+  const online = x.link ? `You can also view it online here until ${x.link.until}: ${x.link.url}` : null;
   const sign = [x.salespersonName.trim(), x.companyName.trim()].filter(Boolean).join("\n\n");
   if (x.replaces) {
     const body = [
       `Hi ${name},`,
       `Please find attached a corrected proposal (reference ${x.reference}). It replaces the proposal we sent on ${x.replaces.sentOn} (reference ${x.reference}, version ${x.replaces.number}); please use this one instead.`,
+      ...(online ? [online] : []),
       "It outlines the project scope, timeline, pricing details, and recommended approach.",
       "If you have any questions or would like to make adjustments, feel free to reach out. We are happy to iterate with you.",
       `Best regards,\n\n${sign}`,
@@ -51,6 +56,7 @@ export function buildClientEmail(x: {
     `Hi ${name},`,
     "Thanks again for taking the time to speak with us. Based on our conversation, we have put together a customized proposal for your review.",
     `The proposal is attached to this email as a PDF (reference ${x.reference}).`,
+    ...(online ? [online] : []),
     "This document outlines the project scope, timeline, pricing details, and recommended approach.",
     "If you have any questions or would like to make adjustments, feel free to reach out. We are happy to iterate with you.",
     "Looking forward to hearing your thoughts.",

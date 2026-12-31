@@ -302,6 +302,36 @@ bounce emails in the sending mailbox and are recorded by hand.
 
 **Done:** link edge cases tested live (forwarded, guessed, expired, revoked, replaced), outcome flow used on real proposals.
 
+### Checkpoint 3.1 — Private proposal link
+
+Decided with the owner on 2026-12-31 (DECISIONS rows 27–29).
+
+- The link is created **at submission** and printed in the frozen client email, so the approver approves the exact URL. It is **inactive until the mail server accepts the email**; before that it shows "not available".
+- Long random token (32 bytes, URL-safe). Only its SHA-256 hash is stored. The raw token exists only in the frozen email body, which only the owner and managers can read.
+- The page shows the frozen approved PDF (served by the server, never rebuilt), the reference, validity and the salesperson's contact. Visits change nothing and are never reported as "client read" (mail scanners open links too).
+- **Expiry:** the end of the version's "Valid until" date in the business time zone. An expired link shows a polite notice with no price and a "request a new link" button. The request (rate-limited) alerts the owner. A new link needs the owner or a manager to issue it; it is sent in a short link email and logged.
+- **Replaced:** when a newer version is sent, the old link says the proposal was replaced (no price, no file).
+- **Revoked:** a revoke button (owner or manager, logged). Reopening a sent version (wrong price) revokes its link automatically in the same transaction.
+- **Access log:** time and browser type only; no IP address. Shown to the owner and managers on the version page.
+- Guessing is covered by token length, a uniform "not found" for unknown or malformed tokens, and the existing rate limits.
+
+### Checkpoint 3.2 — Outcomes, follow-up and reassignment
+
+- Outcome on a sent proposal: Won / Lost / No response, a reason, and the next follow-up date. All logged through Postgres functions.
+- Follow-up reminders through the 5-minute job and alert emails (from 2.3).
+- A manager reassigns a salesperson's proposals (one or all) to another active salesperson; logged. Reassigning never changes a frozen version.
+
+### Checkpoint 3.3 — Account management in the app
+
+- An admin invites a user from the app: the invite link is generated server-side and sent through the SMTP mailbox (not Supabase's built-in email, which is rate-limited on the free tier).
+- Password reset by email (same path), and a forced password change on first sign-in.
+- The user and role screen grows the invite and resend actions. Public sign-up stays off.
+
+### Checkpoint 3.4 — Content library and exports
+
+- Content library screen: company profile, case studies, rate card and standard terms, with version history (who changed what, when). Changing them never alters frozen versions.
+- CSV export of the register and the event log (manager/admin, logged). Cells are escaped against spreadsheet formula injection.
+
 ## STAGE 4 — Operations, data and insight
 
 - Metrics against the baseline: hours per proposal, correction rounds, call-to-send days, win rate.

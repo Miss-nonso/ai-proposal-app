@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { readdressVersion, recordBounce, resolveDelivery } from "../../../send-actions";
+import { readdressVersion, recordBounce, resolveDelivery, revokeLink } from "../../../send-actions";
 
 const btn = "rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-50 disabled:opacity-50";
 type Msg = { tone: "ok" | "error"; text: string } | null;
@@ -192,6 +192,27 @@ export function ReaddressForm({ versionId, proposalId, bounced }: { versionId: s
           Cancel
         </button>
       </div>
+      <Message msg={msg} />
+    </div>
+  );
+}
+
+/** Owner or manager: stop a private link working (logged; can't be undone). */
+export function RevokeLinkButton({ linkId }: { linkId: string }) {
+  const { busy, msg, run } = useAction();
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        className={btn}
+        disabled={busy}
+        onClick={() => {
+          if (!window.confirm("Revoke this link? The client will see “no longer available”. This can’t be undone; a new link needs a new version.")) return;
+          void run(() => revokeLink({ linkId }));
+        }}
+      >
+        {busy ? "Revoking…" : "Revoke link"}
+      </button>
       <Message msg={msg} />
     </div>
   );

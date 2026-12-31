@@ -11,6 +11,8 @@ import { hasRole, type CurrentUser } from "@/lib/auth";
 import { changedParts, computeBasis, BASIS_LABELS, type Basis } from "@/lib/draft/basis";
 import { isSimulatedFailure, reportError } from "@/lib/errors";
 import { formatIsoDate, todayInTimeZone } from "@/lib/intake/dates";
+import { serverEnv } from "@/lib/env";
+import { linkUrl, newLinkToken } from "@/lib/links/token";
 import { validateIntake } from "@/lib/intake/validate";
 import { addDays, buildDocData } from "@/lib/pdf/proposal-data";
 import { loadProposalForEdit } from "@/lib/proposals/load";
@@ -282,12 +284,17 @@ export async function submitForApproval(
         }
       : null;
 
+    // The private link is created now and printed in the frozen email (approved as is);
+    // the database keeps only its hash, and it works only once the email is accepted.
+    const validUntil = addDays(g.today, proposal.intake.validity_days ?? settings.terms.default_validity_days);
+    const link = newLinkToken();
     const email = buildClientEmail({
       intake: proposal.intake,
       reference: proposal.reference,
       salespersonName: owner.full_name,
       companyName: settings.profile.company_name,
       replaces,
+      link: { url: linkUrl(serverEnv().APP_BASE_URL, link.token), until: formatIsoDate(validUntil) },
     });
     const { internal_notes: _notes, ...frozenIntake } = proposal.intake;
     void _notes; // never stored in a version: internal notes are not part of the proposal
@@ -321,7 +328,8 @@ export async function submitForApproval(
         email_subject: email.subject,
         email_body: email.body,
         issue_date: g.today,
-        valid_until: addDays(g.today, proposal.intake.validity_days ?? settings.terms.default_validity_days),
+        valid_until: validUntil,
+        link_token_hash: link.hash,
         totals: versionTotals(proposal.intake, proposal.lineItems),
         warnings: g.warnings,
         review_flags: g.reviewItems,

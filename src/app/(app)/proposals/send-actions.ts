@@ -96,3 +96,13 @@ export async function readdressVersion(input: unknown): Promise<OutcomeResult> {
   if (error) return rpcFailure(error, "version.readdress", s.c.user.id, { versionId: d.versionId });
   return { ok: true, versionId: data as string, message: "New version created with the same PDF and the corrected address. It needs approval before sending." };
 }
+
+export async function revokeLink(input: unknown): Promise<OutcomeResult> {
+  const parsed = z.object({ linkId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  const s = await signedIn("link.revoke.auth");
+  if (!s.ok) return s.r;
+  const { error } = await s.c.supabase.rpc("revoke_link", { p_link_id: parsed.data.linkId });
+  if (error) return rpcFailure(error, "link.revoke", s.c.user.id, { linkId: parsed.data.linkId });
+  return { ok: true, message: "Link revoked. The client now sees “no longer available”." };
+}

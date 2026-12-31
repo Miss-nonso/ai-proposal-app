@@ -32,6 +32,9 @@ Each row has a **proposed default** that the app will be built with until the ow
 | 24 | Environments | One environment; an admin test-mode switch limits email to an allow-list until launch | One environment, public repo, free tiers | User, 2026-12-29 |
 | 26 | Test-mode allow-list | Kept in admin Settings (database), each change logged | Admin Settings | User, 2026-12-30 |
 | 25 | AI model for intake checks and drafts | Claude Sonnet 5.5, low effort, for both (see docs/AI_MODEL_COMPARISON.md). Cheaper fallback: Haiku 5.5 for intake checks | Sonnet 5.5, low effort, for both | User, 2026-12-30 |
+| 27 | How does the private proposal link get into the approved email? | Created at submission and printed in the frozen email, so the approver approves the exact URL; inactive until the mail server accepts the email | Created at submission | User, 2026-12-31 |
+| 28 | When does a private link stop working? | At the end of the "Valid until" date (business time zone); expired links show no price and offer "request a new link" | When the price expires | User, 2026-12-31 |
+| 29 | What does the link access log record? | Time and browser type only; no IP address. Never reported as "client read" | Time and browser type only | User, 2026-12-31 |
 
 ## Content the owner needs to supply
 
