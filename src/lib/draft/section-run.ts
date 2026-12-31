@@ -2,7 +2,7 @@ import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { buildCorpus, blockText, checkSectionText, finalizeDraft } from "@/lib/ai/checks";
 import { AI_ERROR_MESSAGES, callStructured } from "@/lib/ai/client";
-import { formatMicroUsd, reservationMicroUsd } from "@/lib/ai/models";
+import { reservationMicroUsd } from "@/lib/ai/models";
 import { SECTION_SYSTEM, sectionUserMessage } from "@/lib/ai/prompts";
 import { block, buildPayload, scrubText } from "@/lib/ai/redact";
 import {
@@ -49,7 +49,7 @@ async function loadSections(supabase: UserClient, draftId: string): Promise<Sect
 
 /** Code checks for text the salesperson wrote (the same checks as for AI text). */
 async function checkEdited(proposalId: string, inputs: NonNullable<Awaited<ReturnType<typeof loadInputs>>>, blocks: Block[]): Promise<Flag[]> {
-  const payload = buildPayload({ intake: inputs.intake, lineItems: inputs.lineItems, attachments: inputs.attachments, includeTimelineLength: true });
+  const payload = buildPayload({ intake: inputs.intake, lineItems: inputs.lineItems, attachments: inputs.attachments, caseStudies: inputs.caseStudies, includeTimelineLength: true });
   const extras = await loadCheckExtras(proposalId, inputs.attachments);
   const { corpusNorm, corpusNumbers } = buildCorpus(payload.sources);
   return checkSectionText(blockText(blocks), { sources: payload.sources, ...extras }, corpusNorm, corpusNumbers);
@@ -79,7 +79,7 @@ export async function saveSectionEdit(
       p_title: SECTION_TITLES[args.key],
       p_blocks: parsed.blocks,
       p_flags: flags,
-      p_basis: computeBasis(inputs.intake, inputs.lineItems),
+      p_basis: computeBasis(inputs.intake, inputs.lineItems, inputs.caseStudyIds),
     });
     if (error) return sectionRpcFailure(error) ?? (await fail(error, "draft.section_edit", userId, args.proposalId));
     const blocked = flags.filter((f) => f.severity === "blocked").length;
@@ -120,6 +120,7 @@ export async function regenerateSection(
       intake: inputs.intake,
       lineItems: inputs.lineItems,
       attachments: inputs.attachments,
+      caseStudies: inputs.caseStudies,
       decisions: latest.decisions,
       includeTimelineLength: true,
     });
@@ -145,7 +146,7 @@ export async function regenerateSection(
       p_reserve_micro_usd: reservationMicroUsd(model, SECTION_SYSTEM.length + user.length, SECTION_MAX_TOKENS),
       p_expected_revision: args.intakeRevision,
     });
-    if (rErr) return rpcFailure(rErr, settings) ?? (await fail(rErr, "ai.section.reserve", userId, args.proposalId));
+    if (rErr) return rpcFailure(rErr) ?? (await fail(rErr, "ai.section.reserve", userId, args.proposalId));
     const runId = run as string;
 
     const r = await callStructured({
@@ -197,13 +198,13 @@ export async function regenerateSection(
       p_blocks: section.blocks,
       p_sources: section.sources,
       p_flags: section.flags,
-      p_basis: computeBasis(inputs.intake, inputs.lineItems),
+      p_basis: computeBasis(inputs.intake, inputs.lineItems, inputs.caseStudyIds),
       p_instruction: instruction,
     });
     if (sErr) return sectionRpcFailure(sErr) ?? (await fail(sErr, "ai.section.save", userId, args.proposalId));
 
     const flagCount = section.flags.length;
-    const cost = `${(r.durationMs / 1000).toFixed(0)} s, ${formatMicroUsd(r.costMicroUsd)}`;
+    const cost = `${(r.durationMs / 1000).toFixed(0)} s`;
     const note = checked.notes.length ? ` Note: ${checked.notes.join(" ")}` : "";
     return {
       ok: true,
@@ -246,7 +247,7 @@ export async function confirmSectionCurrent(
       p_draft_id: args.draftId,
       p_key: args.key,
       p_expected_revision: args.expectedRevision,
-      p_basis: computeBasis(inputs.intake, inputs.lineItems),
+      p_basis: computeBasis(inputs.intake, inputs.lineItems, inputs.caseStudyIds),
     });
     if (error) return sectionRpcFailure(error) ?? (await fail(error, "draft.section_confirm", userId, args.proposalId));
     return { ok: true, message: "Marked as still correct." };

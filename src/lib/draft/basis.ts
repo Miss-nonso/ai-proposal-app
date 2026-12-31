@@ -7,7 +7,7 @@
 import type { Intake, LineItem } from "@/lib/intake/types";
 import type { SectionKey, StoredSection } from "@/lib/ai/schemas";
 
-export const BASIS_PARTS = ["scope", "services", "deliverables", "timeline", "pricing"] as const;
+export const BASIS_PARTS = ["scope", "services", "deliverables", "timeline", "pricing", "case_studies"] as const;
 export type BasisPart = (typeof BASIS_PARTS)[number];
 export type Basis = Partial<Record<BasisPart, string>>;
 
@@ -17,6 +17,7 @@ export const BASIS_LABELS: Record<BasisPart, string> = {
   deliverables: "deliverables",
   timeline: "timeline",
   pricing: "pricing type or priced items",
+  case_studies: "chosen case studies",
 };
 
 /** FNV-1a 32-bit, hex. Not for security: only to notice that text changed. */
@@ -47,6 +48,7 @@ export function computeBasis(
     | "pricing_type"
   >,
   lineItems: Pick<LineItem, "kind" | "description" | "billing" | "is_optional">[],
+  caseStudyIds: readonly string[] = [],
 ): Required<Basis> {
   return {
     scope: fingerprint(norm(intake.project_scope)),
@@ -61,6 +63,8 @@ export function computeBasis(
         ...lineItems.filter((l) => l.kind === "item").map((l) => `${norm(l.description)}:${l.billing}:${l.is_optional ? 1 : 0}`),
       ].join("|"),
     ),
+    // Only sections that cite a case study (C1, C2…) depend on this.
+    case_studies: fingerprint(caseStudyIds.join("|")),
   };
 }
 
@@ -89,7 +93,7 @@ const SOURCE_PART: Record<string, BasisPart> = {
 export function sectionDependencies(section: Pick<StoredSection, "key" | "sources">): BasisPart[] {
   const parts = new Set<BasisPart>(DEFAULT_DEPENDS[section.key] ?? []);
   for (const s of section.sources ?? []) {
-    const p = SOURCE_PART[s.source];
+    const p = SOURCE_PART[s.source] ?? (/^C\d+$/.test(s.source) ? "case_studies" : undefined);
     if (p) parts.add(p);
   }
   return BASIS_PARTS.filter((p) => parts.has(p));

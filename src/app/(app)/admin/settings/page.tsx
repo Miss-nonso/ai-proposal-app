@@ -33,12 +33,6 @@ async function SettingsContent() {
   const aiRaw = rows.find((r) => r.key === "ai_settings")?.value;
   const ai = aiSettingsSchema.safeParse({ ...AI_DEFAULTS, ...(aiRaw as object) });
 
-  // Short-lived link so the admin can see the current logo (the bucket is private).
-  let logoUrl: string | null = null;
-  if (snapshot.profile.logo_path) {
-    const { data: signed } = await createServiceClient().storage.from("branding").createSignedUrl(snapshot.profile.logo_path, 300);
-    logoUrl = signed?.signedUrl ?? null;
-  }
   const missing = missingRequiredSettings(snapshot);
   const testMode = (rows.find((r) => r.key === "test_mode")?.value ?? {}) as { enabled?: boolean; allowlist?: string[] };
   const smtp = smtpConfig();
@@ -73,13 +67,21 @@ async function SettingsContent() {
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900">Settings</h1>
         <p className="mt-1 text-sm text-zinc-600">
-          What every proposal prints: company details, terms, payment wording and validity. Each change is logged. Versions already
-          submitted keep the settings they were frozen with.
+          How the workspace runs: sending test mode, approval reminders, the approval rule, time zone and AI limits. Each change is
+          logged. Company details, terms, the rate card and case studies are in the{" "}
+          <Link href="/admin/content" className="font-medium text-zinc-900 underline">
+            Content library
+          </Link>
+          .
         </p>
       </div>
       {missing.length ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Still needed before proposals can be submitted: {missing.join(", ")}.
+          Still needed before proposals can be submitted: {missing.join(", ")} (set in the{" "}
+          <Link href="/admin/content" className="underline">
+            Content library
+          </Link>
+          ).
         </p>
       ) : null}
       <TestModeForm
@@ -89,7 +91,7 @@ async function SettingsContent() {
         fromAddress={smtp?.from ?? null}
       />
       <ReminderForm value={reminders} managers={managers} />
-      <SettingsForms snapshot={snapshot} ai={ai.success ? ai.data : AI_DEFAULTS} logoUrl={logoUrl} />
+      <SettingsForms snapshot={snapshot} ai={ai.success ? ai.data : AI_DEFAULTS} />
     </div>
   );
 }

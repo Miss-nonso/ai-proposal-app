@@ -17,6 +17,8 @@ export type ProposalDocData = {
   client: { company: string; contact: string };
   signatory: { name: string; title: string; email: string };
   sections: { key: string; title: string; blocks: Block[] }[];
+  /** Approved case studies chosen for this proposal, printed word for word. Absent in versions frozen before 3.4. */
+  caseStudies?: { title: string; clientLabel: string; body: string }[];
   timeline: string[];
   pricing: PricingView;
   terms: { revisionRounds: number; exclusions: string; responsibilities: string; standardTerms: string; contractNote: string };
@@ -197,7 +199,7 @@ function PricingTable({ pricing }: { pricing: PricingView }) {
 
 export function ProposalDocument({ d }: { d: ProposalDocData }) {
   const colour = d.company.colour;
-  const companyName = d.company.name || "[Company name — set it in Settings]";
+  const companyName = d.company.name || "[Company name — set it in the Content library]";
   const order = ["introduction", "understanding", "approach", "scope", "deliverables", "implementation"];
   const before = order.map((k) => d.sections.find((x) => x.key === k)).filter((x): x is ProposalDocData["sections"][number] => !!x);
   const assumptions = d.sections.find((x) => x.key === "assumptions");
@@ -257,6 +259,21 @@ export function ProposalDocument({ d }: { d: ProposalDocData }) {
           </View>
         ))}
 
+        {d.caseStudies && d.caseStudies.length ? (
+          <View>
+            <Heading n={++n} title="Relevant experience" colour={colour} />
+            {d.caseStudies.map((cs, i) => (
+              <View key={i}>
+                <Text style={s.h3} minPresenceAhead={40}>
+                  {cs.title}
+                </Text>
+                {cs.clientLabel ? <Text style={[s.p, { color: MUTED }]}>{cs.clientLabel}</Text> : null}
+                <Paragraphs text={cs.body} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         <Heading n={++n} title="Timeline" colour={colour} />
         {d.timeline.length ? d.timeline.map((t, i) => <Text key={i} style={s.p}>{t}</Text>) : <Text style={s.p}>[Timeline not entered yet]</Text>}
         {d.sections.some((x) => x.key === "implementation") ? <Text style={s.p}>This includes implementation, testing and feedback as described above.</Text> : null}
@@ -302,7 +319,7 @@ export function ProposalDocument({ d }: { d: ProposalDocData }) {
             <Paragraphs text={d.terms.standardTerms} />
           </>
         ) : (
-          <Text style={s.p}>[Standard terms not set — an admin adds them in Settings]</Text>
+          <Text style={s.p}>[Standard terms not set — an admin adds them in the Content library]</Text>
         )}
         {d.terms.contractNote ? <Text style={s.p}>{d.terms.contractNote}</Text> : null}
 

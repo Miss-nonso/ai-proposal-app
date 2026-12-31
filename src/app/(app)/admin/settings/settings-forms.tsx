@@ -441,13 +441,22 @@ function OperationsForm({ selfApproval, timeZone, ai }: { selfApproval: boolean;
   );
 }
 
-export function SettingsForms({ snapshot, ai, logoUrl }: { snapshot: SettingsSnapshot; ai: AiSettingsValue; logoUrl: string | null }) {
+/** Workspace settings (Admin → Settings). */
+export function SettingsForms({ snapshot, ai }: { snapshot: SettingsSnapshot; ai: AiSettingsValue }) {
   return (
     <div className="space-y-6">
-      <CompanyForm profile={snapshot.profile} logoUrl={logoUrl} />
-      <TermsForm terms={snapshot.terms} />
-      <RateCardForm rateCard={snapshot.rateCard} />
       <OperationsForm selfApproval={snapshot.selfApproval} timeZone={snapshot.timeZone} ai={ai} />
     </div>
   );
+}
+
+/** What every proposal prints (Admin → Content library). */
+export function CompanyContentForm({ profile, logoUrl }: { profile: BusinessProfile; logoUrl: string | null }) {
+  return <CompanyForm profile={profile} logoUrl={logoUrl} />;
+}
+export function TermsContentForm({ terms }: { terms: ProposalTerms }) {
+  return <TermsForm terms={terms} />;
+}
+export function RateCardContentForm({ rateCard }: { rateCard: RateCard }) {
+  return <RateCardForm rateCard={rateCard} />;
 }

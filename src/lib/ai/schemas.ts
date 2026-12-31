@@ -74,7 +74,7 @@ export const draftOutputSchema = z.object({
         .array(
           z.object({
             statement: z.string().describe("A factual statement made in this section about the client or the work."),
-            source: z.string().describe("Where it comes from: an intake field id like intake.project_scope, or a file ref like F1."),
+            source: z.string().describe("Where it comes from: an intake field id like intake.project_scope, a case study id like C1, or a file ref like F1."),
             quote: z.string().describe("The exact supporting words copied verbatim from that source (at most 25 words)."),
           }),
         )

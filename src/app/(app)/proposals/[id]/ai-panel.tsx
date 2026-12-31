@@ -45,10 +45,6 @@ function decisionLabel(kind: keyof typeof DECISIONS, value: string) {
   return DECISIONS[kind]?.find((d) => d.value === value)?.label ?? value;
 }
 
-function usd(micro: number) {
-  return `$${(micro / 1_000_000).toFixed(2)}`;
-}
-
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(since);
   useEffect(() => {
@@ -155,7 +151,7 @@ export function AiPanel({
         : usage.drafts_used >= usage.drafts_limit
           ? `Today’s limit of ${usage.drafts_limit} drafts for this proposal is reached.`
           : capLeft <= 0
-            ? "Today’s AI spending limit is reached."
+            ? "Today’s AI limit for the team is reached."
             : null);
   const analysisBlockReason =
     notReady ?? (usage.analyses_used >= usage.analyses_limit ? `Today’s limit of ${usage.analyses_limit} checks for this proposal is reached.` : null);
@@ -166,7 +162,7 @@ export function AiPanel({
       : usage.sections_used >= usage.sections_limit
         ? `Today’s limit of ${usage.sections_limit} section rewrites for this proposal is reached.`
         : capLeft <= 0
-          ? "Today’s AI spending limit is reached."
+          ? "Today’s AI limit for the team is reached."
           : null);
   const analysisOutdated = analysis && analysis.intakeRevision < intake.revision;
   const draftOutdated = draft && draft.intakeRevision < intake.revision;
@@ -186,7 +182,7 @@ export function AiPanel({
           </p>
         </div>
         <p className="text-xs text-zinc-500">
-          Today: {usd(usage.spent_micro_usd)} of {usd(usage.cap_micro_usd)} · drafts {usage.drafts_used}/{usage.drafts_limit} · checks{" "}
+          Today: drafts {usage.drafts_used}/{usage.drafts_limit} · checks{" "}
           {usage.analyses_used}/{usage.analyses_limit} · section rewrites {usage.sections_used}/{usage.sections_limit}
         </p>
       </div>
@@ -351,7 +347,6 @@ function DraftView({
         <span>· intake revision {draft.intakeRevision}</span>
         <span>· {draft.model}</span>
         <span>· {(draft.durationMs / 1000).toFixed(0)} s</span>
-        <span>· {usd(draft.costMicroUsd)}</span>
         <span className={`rounded px-1.5 py-0.5 font-semibold ${draft.blockedFlags ? "bg-red-100 text-red-800" : "bg-zinc-100 text-zinc-700"}`}>
           {draft.blockedFlags} blocked
         </span>

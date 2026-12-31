@@ -86,11 +86,14 @@ export function FieldSuggestion({
   field,
   current,
   onApply,
+  unusableReason,
 }: {
   controls: FillControls;
   field: FillField | "client_email";
   current: string;
   onApply: (value: string) => void;
+  /** Set when the field isn't shown for the current settings: the suggestion stays visible but can only be dismissed. */
+  unusableReason?: string;
 }) {
   const ask = useConfirm();
   const [picked, setPicked] = useState<number | null>(null);
@@ -98,7 +101,7 @@ export function FieldSuggestion({
   if (!s) return null;
 
   if (s.kind === "missing") {
-    if (current.trim()) return null;
+    if (current.trim() || unusableReason) return null;
     return (
       <p className="mt-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
         Not in the files. Ask the client: <q className="italic">{s.question}</q>
@@ -122,8 +125,9 @@ export function FieldSuggestion({
   return (
     <div className={box} role="group" aria-label={`Suggestion for ${label}`}>
       <p className="text-xs font-medium text-sky-900">
-        From file · check{typed ? " · your text stays until you choose" : ""}
+        {unusableReason ? `${label} from file · check` : `From file · check${typed ? " · your text stays until you choose" : ""}`}
       </p>
+      {unusableReason ? <p className="mt-1 text-xs text-zinc-600">{unusableReason}</p> : null}
       <Warnings items={s.warnings} />
       {choice ? (
         <fieldset className="mt-1 space-y-2">
@@ -145,9 +149,11 @@ export function FieldSuggestion({
         </>
       )}
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className={btnPrimary} disabled={busy || (choice && picked === null)} onClick={() => void use(choice ? picked! : 0)}>
-          {choice ? (typed ? "Replace with selected" : "Use selected") : typed ? "Replace with this" : "Use this"}
-        </button>
+        {unusableReason ? null : (
+          <button type="button" className={btnPrimary} disabled={busy || (choice && picked === null)} onClick={() => void use(choice ? picked! : 0)}>
+            {choice ? (typed ? "Replace with selected" : "Use selected") : typed ? "Replace with this" : "Use this"}
+          </button>
+        )}
         <button type="button" className={btnSecondary} disabled={busy} onClick={() => void controls.decide(s.id, "dismissed", null)}>
           Dismiss
         </button>

@@ -7,6 +7,7 @@ import { loadProposalForEdit } from "@/lib/proposals/load";
 import { computeBasis } from "@/lib/draft/basis";
 import { loadAiState } from "@/lib/proposals/load-ai";
 import { loadFillState } from "@/lib/proposals/load-fill";
+import { loadCaseStudyChoice } from "@/lib/proposals/load-case-studies";
 import { STATUS_LABELS } from "@/lib/proposals/status";
 import { defaultStep, isStepKey, nextAction, trackStage, type StepContext } from "@/lib/proposals/steps";
 import { loadVersions } from "@/lib/versions/load";
@@ -29,7 +30,12 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
   const { user, supabase } = await requireUserWithClient();
   const proposal = await loadProposalForEdit(supabase, user, id);
   if (!proposal) notFound();
-  const [aiState, versions, fill] = await Promise.all([loadAiState(supabase, proposal.id), loadVersions(supabase, proposal.id), loadFillState(supabase, proposal.id)]);
+  const [aiState, versions, fill, caseStudyChoice] = await Promise.all([
+    loadAiState(supabase, proposal.id),
+    loadVersions(supabase, proposal.id),
+    loadFillState(supabase, proposal.id),
+    loadCaseStudyChoice(supabase, proposal.id),
+  ]);
   const fillableFiles = proposal.attachments.filter((a) => !a.is_internal && a.purpose !== "old_proposal" && (a.status === "read" || a.status === "partial") && a.extracted_chars > 0).length;
   const isOwner = proposal.ownerId === user.id;
 
@@ -121,6 +127,7 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
               today={today}
               fill={fill}
               fillableFiles={fillableFiles}
+              caseStudies={caseStudyChoice}
             />
           ),
           draft: (
@@ -131,7 +138,7 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
                 initialRevision={proposal.revision}
                 state={aiState}
                 timeZone={proposal.timeZone}
-                initialBasis={computeBasis(proposal.intake, proposal.lineItems)}
+                initialBasis={computeBasis(proposal.intake, proposal.lineItems, caseStudyChoice.chosenIds)}
               />
               <PreviewPanel
                 proposalId={proposal.id}

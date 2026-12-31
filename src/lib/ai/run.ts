@@ -2,11 +2,12 @@ import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { isSimulatedFailure, reportError } from "@/lib/errors";
 import type { Intake, LineItem } from "@/lib/intake/types";
+import { orderChosen, type ChosenCaseStudy } from "@/lib/content/case-studies";
 import { computeBasis } from "@/lib/draft/basis";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { codeFindings, finalizeDraft, finalizeFindings, injectionFindings } from "./checks";
 import { AI_ERROR_MESSAGES, callStructured, type AiCallResult } from "./client";
-import { formatMicroUsd, isAllowedModel, reservationMicroUsd, type Effort, type ModelId } from "./models";
+import { isAllowedModel, reservationMicroUsd, type Effort, type ModelId } from "./models";
 import { ANALYSIS_SYSTEM, DRAFT_SYSTEM, analysisUserMessage, draftUserMessage } from "./prompts";
 import { buildPayload, type FindingDecision, type PayloadAttachment } from "./redact";
 import { analysisOutputSchema, draftOutputSchema, type StoredFinding } from "./schemas";
@@ -46,7 +47,7 @@ export async function loadSettings(supabase: UserClient): Promise<AiSettings> {
 }
 
 const INTAKE_COLUMNS =
-  "revision, company_name, contact_name, greeting_name, client_email, client_email_confirmed, call_date, client_needs, project_scope, goals, recommended_services, deliverables, internal_notes, pricing_type, tax_treatment, deposit_mode, deposit_bps, payment_terms, validity_days, timeline_mode, duration_value, duration_unit, start_date, end_date, start_condition, timeline_notes";
+  "revision, company_name, contact_name, greeting_name, client_email, client_email_confirmed, call_date, client_needs, project_scope, goals, recommended_services, deliverables, internal_notes, pricing_type, tax_treatment, deposit_mode, deposit_bps, payment_terms, validity_days, timeline_mode, duration_value, duration_unit, start_date, end_date, start_condition, timeline_notes, case_study_ids";
 
 export async function loadInputs(supabase: UserClient, proposalId: string) {
   const [intakeRes, itemsRes, attRes] = await Promise.all([
@@ -64,7 +65,23 @@ export async function loadInputs(supabase: UserClient, proposalId: string) {
   ]);
   for (const r of [intakeRes, itemsRes, attRes]) if (r.error) throw r.error;
   if (!intakeRes.data) return null;
-  const i = intakeRes.data;
+  const { case_study_ids, ...i } = intakeRes.data;
+  const caseStudyIds = ((case_study_ids ?? []) as string[]).filter(Boolean);
+  let caseStudies: ChosenCaseStudy[] = [];
+  let unavailableCaseStudies = 0;
+  if (caseStudyIds.length) {
+    // Only cleared, active case studies are used (also for admins, who can see the others).
+    const { data, error } = await supabase
+      .from("case_studies")
+      .select("id, revision, title, client_label, summary, body")
+      .in("id", caseStudyIds)
+      .eq("cleared", true)
+      .is("archived_at", null);
+    if (error) throw error;
+    const ordered = orderChosen(caseStudyIds, (data ?? []) as ChosenCaseStudy[]);
+    caseStudies = ordered.chosen;
+    unavailableCaseStudies = ordered.unavailable;
+  }
   const intake: Intake = {
     ...i,
     call_date: i.call_date ?? "",
@@ -82,11 +99,19 @@ export async function loadInputs(supabase: UserClient, proposalId: string) {
     unit_price_cents: li.unit_price_cents === null ? null : Number(li.unit_price_cents),
     unit_price_max_cents: li.unit_price_max_cents === null ? null : Number(li.unit_price_max_cents),
   })) as LineItem[];
-  return { revision: i.revision as number, intake, lineItems, attachments: (attRes.data ?? []) as PayloadAttachment[] };
+  return {
+    revision: i.revision as number,
+    intake,
+    lineItems,
+    attachments: (attRes.data ?? []) as PayloadAttachment[],
+    caseStudyIds,
+    caseStudies,
+    unavailableCaseStudies,
+  };
 }
 
 /** Maps errors raised by the database functions to messages. */
-export function rpcFailure(error: PostgrestError, settings: AiSettings | null): AiActionResult | null {
+export function rpcFailure(error: PostgrestError): AiActionResult | null {
   switch (error.code) {
     case "PX409":
       return { ok: false, stale: true, message: "The intake changed since this page loaded. Let it save, then try again." };
@@ -95,7 +120,7 @@ export function rpcFailure(error: PostgrestError, settings: AiSettings | null): 
     case "PX402":
       return {
         ok: false,
-        message: `Today’s AI spending limit (${formatMicroUsd(settings?.daily_spend_cap_micro_usd ?? 3_000_000)}) is reached. It resets at midnight, business time.`,
+        message: "Today’s AI limit for the team is reached. It resets at midnight, business time. An admin can change the limit.",
       };
     case "PX429": {
       if (error.message === "busy") {
@@ -186,7 +211,7 @@ export async function runAnalysis(supabase: UserClient, userId: string, proposal
     }
 
     const code = codeFindings(inputs.intake);
-    const payload = buildPayload({ intake: inputs.intake, lineItems: inputs.lineItems, attachments: inputs.attachments, includeTimelineLength: true });
+    const payload = buildPayload({ intake: inputs.intake, lineItems: inputs.lineItems, attachments: inputs.attachments, caseStudies: inputs.caseStudies, includeTimelineLength: true });
     const fileNames = new Map(payload.files.map((f) => [f.ref, f.fileName]));
     const allCodeFindings = [...code.findings, ...injectionFindings(payload.sources)];
 
@@ -208,7 +233,7 @@ export async function runAnalysis(supabase: UserClient, userId: string, proposal
         p_reserve_micro_usd: reservationMicroUsd(model, ANALYSIS_SYSTEM.length + user.length, ANALYSIS_MAX_TOKENS),
         p_expected_revision: expectedRevision,
       });
-      if (rErr) return rpcFailure(rErr, settings) ?? (await fail(rErr, "ai.analysis.reserve", userId, proposalId));
+      if (rErr) return rpcFailure(rErr) ?? (await fail(rErr, "ai.analysis.reserve", userId, proposalId));
       runId = run as string;
 
       const r = await callStructured({
@@ -248,7 +273,7 @@ export async function runAnalysis(supabase: UserClient, userId: string, proposal
       p_summary: summary,
       p_findings: findings,
     });
-    if (sErr) return rpcFailure(sErr, settings) ?? (await fail(sErr, "ai.analysis.save", userId, proposalId));
+    if (sErr) return rpcFailure(sErr) ?? (await fail(sErr, "ai.analysis.save", userId, proposalId));
 
     const blocking = findings.filter((f) => f.blocking).length;
     return {
@@ -284,6 +309,7 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
       intake: inputs.intake,
       lineItems: inputs.lineItems,
       attachments: inputs.attachments,
+      caseStudies: inputs.caseStudies,
       decisions,
       includeTimelineLength: true,
     });
@@ -297,7 +323,7 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
       p_reserve_micro_usd: reservationMicroUsd(model, DRAFT_SYSTEM.length + user.length, DRAFT_MAX_TOKENS),
       p_expected_revision: expectedRevision,
     });
-    if (rErr) return rpcFailure(rErr, settings) ?? (await fail(rErr, "ai.draft.reserve", userId, proposalId));
+    if (rErr) return rpcFailure(rErr) ?? (await fail(rErr, "ai.draft.reserve", userId, proposalId));
     const runId = run as string;
 
     const r = await callStructured({
@@ -327,7 +353,7 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
       otherClientNames,
       oldProposalTexts,
     });
-    const basis = computeBasis(inputs.intake, inputs.lineItems);
+    const basis = computeBasis(inputs.intake, inputs.lineItems, inputs.caseStudyIds);
     // An answer missing most sections is not worth keeping (seen once in testing).
     if (checked.sections.length === 0 || checked.missing.length >= 3) {
       return fail(
@@ -356,14 +382,14 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
       })),
       p_notes: notes,
     });
-    if (sErr) return rpcFailure(sErr, settings) ?? (await fail(sErr, "ai.draft.save", userId, proposalId));
+    if (sErr) return rpcFailure(sErr) ?? (await fail(sErr, "ai.draft.save", userId, proposalId));
 
     const blocked = checked.sections.reduce((n, s) => n + s.flags.filter((f) => f.severity === "blocked").length, 0);
     const review = checked.sections.reduce((n, s) => n + s.flags.filter((f) => f.severity === "review").length, 0);
     const number = Array.isArray(saved) ? saved[0]?.number : undefined;
     return {
       ok: true,
-      message: `Draft ${number ?? ""} ready: ${blocked} blocked, ${review} to review (${(r.durationMs / 1000).toFixed(0)} s, ${formatMicroUsd(r.costMicroUsd)}).`,
+      message: `Draft ${number ?? ""} ready: ${blocked} blocked, ${review} to review (${(r.durationMs / 1000).toFixed(0)} s).`,
     };
   } catch (err) {
     return fail(err, "ai.draft", userId, proposalId);

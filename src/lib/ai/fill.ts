@@ -5,7 +5,7 @@ import { buildFillSuggestions, fillOutputSchema, type FillFile } from "@/lib/fil
 import { createServiceClient } from "@/lib/supabase/admin";
 import { injectionFindings } from "./checks";
 import { AI_ERROR_MESSAGES, callStructured } from "./client";
-import { formatMicroUsd, reservationMicroUsd } from "./models";
+import { reservationMicroUsd } from "./models";
 import { FILL_SYSTEM, fillUserMessage } from "./prompts";
 import { fileBlocks } from "./redact";
 import { fail, finishRun, loadCheckExtras, loadInputs, loadSettings, rpcFailure, type AiActionResult, type AiSettings, type UserClient } from "./run";
@@ -62,7 +62,7 @@ export async function runFill(supabase: UserClient, userId: string, proposalId: 
       p_reserve_micro_usd: reservationMicroUsd(model, FILL_SYSTEM.length + user.length, FILL_MAX_TOKENS),
       p_expected_revision: expectedRevision,
     });
-    if (rErr) return rpcFailure(rErr, settings) ?? (await fail(rErr, "ai.fill.reserve", userId, proposalId));
+    if (rErr) return rpcFailure(rErr) ?? (await fail(rErr, "ai.fill.reserve", userId, proposalId));
     const runId = run as string;
 
     const r = await callStructured({
@@ -108,13 +108,13 @@ export async function runFill(supabase: UserClient, userId: string, proposalId: 
       p_suggestions: result.suggestions,
       p_notes: notes,
     });
-    if (sErr) return rpcFailure(sErr, settings) ?? (await fail(sErr, "ai.fill.save", userId, proposalId));
+    if (sErr) return rpcFailure(sErr) ?? (await fail(sErr, "ai.fill.save", userId, proposalId));
 
     const n = result.suggestions.filter((s) => s.kind !== "missing").length;
     const m = result.suggestions.length - n;
     return {
       ok: true,
-      message: `${n} suggestion${n === 1 ? "" : "s"} from ${files.length} file${files.length === 1 ? "" : "s"}${m ? `, ${m} detail${m === 1 ? "" : "s"} still missing` : ""} (${formatMicroUsd(r.costMicroUsd)}). Check each one before using it.`,
+      message: `${n} suggestion${n === 1 ? "" : "s"} from ${files.length} file${files.length === 1 ? "" : "s"}${m ? `, ${m} detail${m === 1 ? "" : "s"} still missing` : ""}. Check each one before using it.`,
     };
   } catch (err) {
     return fail(err, "ai.fill", userId, proposalId);

@@ -2,6 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { createUserClient } from "@/lib/supabase/server";
+import { isAuthOutage } from "./outage";
 
 export type Role = "salesperson" | "manager" | "admin";
 
@@ -39,6 +40,8 @@ export async function lookupCurrentUser(): Promise<Lookup> {
   await io();
   const supabase = await createUserClient();
   const { data: authData, error: authError } = await supabase.auth.getUser();
+  // Auth unreachable is an error ("try again"), not a sign-out.
+  if (isAuthOutage(authError)) throw authError;
   if (authError || !authData.user) return { status: "signed_out" };
 
   const { data: profile, error } = await supabase
@@ -76,6 +79,7 @@ export async function lookupSession(): Promise<{ userId: string; supabase: UserC
   await io();
   const supabase = await createUserClient();
   const { data, error } = await supabase.auth.getClaims();
+  if (isAuthOutage(error)) throw error; // callers report "service unavailable" and retry
   const sub = data?.claims?.sub;
   if (error || typeof sub !== "string") return null;
   return { userId: sub, supabase };

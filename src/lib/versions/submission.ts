@@ -8,6 +8,7 @@ import { buildPayload } from "@/lib/ai/redact";
 import { loadCheckExtras, loadInputs, type UserClient } from "@/lib/ai/run";
 import { SECTION_TITLES, type Block, type Flag, type SectionKey, type SourceRef } from "@/lib/ai/schemas";
 import { hasRole, type CurrentUser } from "@/lib/auth";
+import { toPrinted, type ChosenCaseStudy } from "@/lib/content/case-studies";
 import { changedParts, computeBasis, BASIS_LABELS, type Basis } from "@/lib/draft/basis";
 import { isSimulatedFailure, reportError } from "@/lib/errors";
 import { formatIsoDate, todayInTimeZone } from "@/lib/intake/dates";
@@ -60,6 +61,7 @@ type Gathered = SubmitCheck & {
   proposal: NonNullable<Awaited<ReturnType<typeof loadProposalForEdit>>>;
   settings: SettingsSnapshot;
   sections: SectionRow[];
+  caseStudies: ChosenCaseStudy[];
   today: string;
 };
 
@@ -111,7 +113,7 @@ async function gather(supabase: UserClient, user: CurrentUser, proposalId: strin
   if (rErr) throw rErr;
   const settings = snapshotFromRows([...(settingRows ?? []).filter((r) => r.key !== "rate_card"), ...(rateRow ? [rateRow] : [])]);
   for (const m of missingRequiredSettings(settings)) {
-    blockers.push({ where: "Settings", message: `${m} is not set. Ask an admin to fill it in under Admin → Settings.` });
+    blockers.push({ where: "Settings", message: `${m} is not set. Ask an admin to fill it in under Admin → Content library.` });
   }
 
   // The draft: every section current, nothing waiting for a choice, checks re-run on today's text.
@@ -128,10 +130,24 @@ async function gather(supabase: UserClient, user: CurrentUser, proposalId: strin
     blockers.push({ where: "AI drafting", message: "There is no proposal text yet. Generate a draft first." });
   }
 
-  const inputs = sections.length ? await loadInputs(supabase, proposalId) : null;
-  if (inputs) {
-    const basisNow = computeBasis(inputs.intake, inputs.lineItems);
-    const payload = buildPayload({ intake: inputs.intake, lineItems: inputs.lineItems, attachments: inputs.attachments, includeTimelineLength: true });
+  // Chosen case studies are loaded fresh (cleared and active only) and printed as approved.
+  const inputs = await loadInputs(supabase, proposalId);
+  const caseStudies = inputs?.caseStudies ?? [];
+  if (inputs && inputs.unavailableCaseStudies > 0) {
+    blockers.push({
+      where: "Case studies",
+      message: `${inputs.unavailableCaseStudies === 1 ? "A chosen case study was" : `${inputs.unavailableCaseStudies} chosen case studies were`} retired or is no longer cleared for client use. Remove it on the Details step.`,
+    });
+  }
+  if (inputs && sections.length) {
+    const basisNow = computeBasis(inputs.intake, inputs.lineItems, inputs.caseStudyIds);
+    const payload = buildPayload({
+      intake: inputs.intake,
+      lineItems: inputs.lineItems,
+      attachments: inputs.attachments,
+      caseStudies: inputs.caseStudies,
+      includeTimelineLength: true,
+    });
     const extras = await loadCheckExtras(proposalId, inputs.attachments);
     const { corpusNorm, corpusNumbers } = buildCorpus(payload.sources);
     const intakeChanged = draft!.intake_revision !== inputs.revision;
@@ -166,7 +182,7 @@ async function gather(supabase: UserClient, user: CurrentUser, proposalId: strin
   }
 
   const warnings = priceWarnings(proposal.intake, proposal.lineItems, settings.rateCard);
-  return { proposal, settings, sections, today, blockers, reviewItems, warnings };
+  return { proposal, settings, sections, caseStudies, today, blockers, reviewItems, warnings };
 }
 
 /** Pre-check for the submit panel: what blocks, what needs confirming, what the approver will see. */
@@ -250,6 +266,7 @@ export async function submitForApproval(
       intake: proposal.intake,
       lineItems: proposal.lineItems,
       sections: g.sections.map((s) => ({ key: s.key, blocks: s.blocks })),
+      caseStudies: g.caseStudies.map(toPrinted),
       settings,
       owner: { name: owner.full_name, title: owner.job_title, email: owner.email },
       logo,
@@ -313,6 +330,8 @@ export async function submitForApproval(
           intake: frozenIntake,
           line_items: proposal.lineItems,
           sections: g.sections.map((s) => ({ key: s.key, title: SECTION_TITLES[s.key], blocks: s.blocks, sources: s.sources, origin: s.origin })),
+          // The approved text as printed; later library edits never change this version.
+          case_studies: g.caseStudies.map((c) => ({ id: c.id, revision: c.revision, title: c.title, client_label: c.client_label, body: c.body })),
           // The rate card is not frozen: salespeople can read their versions.
           settings: { profile: settings.profile, terms: settings.terms, timeZone: settings.timeZone, selfApproval: settings.selfApproval },
           doc: docWithoutLogo,

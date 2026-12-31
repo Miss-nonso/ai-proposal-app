@@ -17,6 +17,7 @@ import {
 import { loadRegister, REGISTER_LIMIT } from "@/lib/register/load";
 import { followUpDue, OUTCOME_LABELS, OUTCOMES, outcomeText } from "@/lib/proposals/outcome";
 import { totalsText } from "@/lib/versions/content";
+import { EVENT_PERIODS } from "@/lib/export/rows";
 import { createProposal } from "./proposals/actions";
 
 const ERRORS: Record<string, string> = {
@@ -201,6 +202,46 @@ function Filters({ f, owners, showOwner }: { f: RegisterFilters; owners: Array<[
   );
 }
 
+/** The register filters only (not error banners), for the export link. */
+function exportQuery(sp: Record<string, string | string[] | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) {
+    if (k === "error" || k === "ref" || typeof v !== "string" || !v) continue;
+    q.set(k, v);
+  }
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** CSV exports for managers and admins. Each export is logged before the file is served. */
+function Exports({ query, hasFilters }: { query: string; hasFilters: boolean }) {
+  return (
+    <div className="flex flex-wrap items-end gap-x-6 gap-y-3 px-5 pt-3 text-sm">
+      <a href={`/api/export/register${query}`} className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-medium text-zinc-800 hover:bg-zinc-50">
+        Export register (CSV){hasFilters ? " – filtered" : ""}
+      </a>
+      <form method="get" action="/api/export/events" className="flex flex-wrap items-end gap-2">
+        <div>
+          <label htmlFor="x-days" className={labelCls}>
+            Event log period
+          </label>
+          <select id="x-days" name="days" defaultValue="30" className={field}>
+            {EVENT_PERIODS.map((d) => (
+              <option key={d} value={d}>
+                Last {d} days
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-medium text-zinc-800 hover:bg-zinc-50">
+          Export event log (CSV)
+        </button>
+      </form>
+      <p className="w-full text-xs text-zinc-500">Exports are recorded in the event log. Spreadsheet formulas in the data are shown as text.</p>
+    </div>
+  );
+}
+
 async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { user, supabase } = await requireUserWithClient();
   const sp = await searchParams;
@@ -263,6 +304,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
           {capped ? ` (only the ${REGISTER_LIMIT} most recently updated are searched)` : ""}. Amounts: one-off and monthly are shown separately and never added
           together.
         </p>
+        {hasRole(user, "manager") ? <Exports query={exportQuery(sp)} hasFilters={hasActiveFilters(filters)} /> : null}
 
         {shown.length === 0 ? (
           <p className="px-5 py-6 text-sm text-zinc-500">{rows.length ? "No proposals match these filters." : "No proposals yet."}</p>

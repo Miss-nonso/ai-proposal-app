@@ -1,6 +1,9 @@
 /**
  * Builds the ONLY content that is ever sent to Claude for a proposal.
  *
+ * Case studies: only the title and summary of the ones chosen for this
+ * proposal (cleared by an admin); never their full text.
+ *
  * Never included: the client email, internal notes, internal-only files,
  * old-proposal files, the call date, quantities or any price amount. Money
  * amounts and email addresses written anywhere in the text (notes, files,
@@ -103,6 +106,8 @@ export function buildPayload(args: {
   lineItems: LineItem[];
   attachments: PayloadAttachment[];
   decisions?: FindingDecision[];
+  /** Chosen, cleared case studies: only the title and summary are sent. */
+  caseStudies?: { title: string; summary: string }[];
   includeTimelineLength: boolean;
 }): Payload {
   const { intake, lineItems, attachments } = args;
@@ -145,6 +150,17 @@ export function buildPayload(args: {
       parts.push(block("timeline", { id: "timeline" }, t.join("\n")));
     }
   }
+
+  // Case studies the salesperson chose (approved by an admin): title and summary only.
+  // The full approved text is printed by the system, not written by the AI.
+  const cs = (args.caseStudies ?? []).map((c, i) => {
+    const id = `C${i + 1}`;
+    const title = scrubText(c.title.trim());
+    const summary = scrubText(c.summary.trim());
+    sources.push({ id, label: `Case study: ${title}`, text: `${title}\n${summary}` });
+    return block("case_study", { id, title }, summary);
+  });
+  if (cs.length) parts.push(block("case_studies", {}, cs.join("\n\n")));
 
   // Files: client-facing supporting material only.
   const f = fileBlocks(attachments);

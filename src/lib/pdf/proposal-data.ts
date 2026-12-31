@@ -4,6 +4,7 @@ import { SECTION_TITLES, type SectionKey } from "@/lib/ai/schemas";
 import { formatIsoDate, todayInTimeZone } from "@/lib/intake/dates";
 import type { Intake, LineItem } from "@/lib/intake/types";
 import { loadInputs, type UserClient } from "@/lib/ai/run";
+import { toPrinted, type PrintedCaseStudy } from "@/lib/content/case-studies";
 import { snapshotFromRows, type SettingsSnapshot } from "@/lib/settings/schema";
 import { createServiceClient } from "@/lib/supabase/admin";
 import type { ProposalDocData } from "@/pdf/proposal-document";
@@ -22,6 +23,8 @@ export type DocInputs = {
   intake: Intake;
   lineItems: LineItem[];
   sections: { key: SectionKey; blocks: Block[] }[];
+  /** Approved case studies, printed word for word after the prose sections. */
+  caseStudies?: PrintedCaseStudy[];
   settings: SettingsSnapshot;
   owner: { name: string; title: string | null; email: string };
   logo: ProposalDocData["logo"];
@@ -48,6 +51,7 @@ export function buildDocData(x: DocInputs): ProposalDocData {
     client: { company: intake.company_name.trim(), contact: intake.contact_name.trim() },
     signatory,
     sections: x.sections.map((sec) => ({ key: sec.key, title: SECTION_TITLES[sec.key], blocks: sec.blocks })),
+    caseStudies: x.caseStudies ?? [],
     timeline: timelineText(intake, formatIsoDate),
     pricing: buildPricing(intake, x.lineItems, settings.terms),
     terms: {
@@ -100,6 +104,7 @@ export async function loadPreviewData(supabase: UserClient, proposalId: string):
     intake: inputs.intake,
     lineItems: inputs.lineItems,
     sections,
+    caseStudies: inputs.caseStudies.map(toPrinted),
     settings,
     owner: { name: ownerRes.data.full_name, title: ownerRes.data.job_title, email: ownerRes.data.email },
     logo: logo?.data

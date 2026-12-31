@@ -127,10 +127,16 @@ async function AdminContent() {
           Times shown in {timeZone}. Invite people under “Users and roles”; there is no public sign-up.
         </p>
         <p className="mt-2 text-sm">
+          <a href="/admin/content" className="font-medium text-zinc-900 underline">
+            Content library
+          </a>{" "}
+          — company details, logo, standard terms, payment wording, rate card and case studies, with their change history.
+        </p>
+        <p className="mt-1 text-sm">
           <a href="/admin/settings" className="font-medium text-zinc-900 underline">
             Settings
           </a>{" "}
-          — company details, logo, terms, payment wording, rate card, approval rule, time zone and AI limits.
+          — approval rule, reminders, time zone, test mode and AI limits.
         </p>
       </div>
 

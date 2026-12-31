@@ -2,6 +2,8 @@
 
 import { useConfirm } from "@/components/confirm-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { CaseStudyChoice } from "@/lib/proposals/load-case-studies";
+import { CaseStudyPicker } from "./case-study-picker";
 import { INTAKE_BASIS_EVENT, INTAKE_STATE_EVENT, REVEAL_EVENT, publishIntakeIssues } from "@/lib/proposals/intake-events";
 import { computeBasis } from "@/lib/draft/basis";
 import { formatMoney } from "@/lib/money";
@@ -198,6 +200,8 @@ export function IntakeWorkspace(props: {
   fill?: FillView | null;
   /** Client files the fill can read (not internal, not old proposals, readable). */
   fillableFiles?: number;
+  /** Case studies chosen for this proposal and the ones that can be chosen. */
+  caseStudies?: CaseStudyChoice;
   children?: ReactNode;
 }) {
   const { proposalId, canEdit, timeZone } = props;
@@ -210,6 +214,8 @@ export function IntakeWorkspace(props: {
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const ask = useConfirm();
   const fillControls = useFillControls(props.fill ?? null);
+  const [caseStudyIds, setCaseStudyIds] = useState<string[]>(props.caseStudies?.chosenIds ?? []);
+  const [revisionTick, setRevisionTick] = useState(0); // re-announce the revision after a case-study change
 
   const fingerprint = useMemo(() => formFingerprint(form), [form]);
   const derived = useMemo(() => deriveForm(form), [form]);
@@ -320,7 +326,7 @@ export function IntakeWorkspace(props: {
         detail: { proposalId, revision: revisionRef.current, dirty, problem: ["stale", "signed_out", "forbidden"].includes(status.kind) },
       }),
     );
-  }, [fingerprint, savedPrint, status, proposalId]);
+  }, [fingerprint, savedPrint, status, proposalId, revisionTick]);
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
@@ -380,7 +386,7 @@ export function IntakeWorkspace(props: {
   const totals = useMemo(() => computeTotals(derived.lineItems, derived.intake.pricing_type), [derived]);
 
   // Tell the draft sections which intake parts changed (for "may be out of date").
-  const basisKey = useMemo(() => JSON.stringify(computeBasis(derived.intake, derived.lineItems)), [derived]);
+  const basisKey = useMemo(() => JSON.stringify(computeBasis(derived.intake, derived.lineItems, caseStudyIds)), [derived, caseStudyIds]);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(INTAKE_BASIS_EVENT, { detail: { proposalId, basis: JSON.parse(basisKey) } }));
   }, [basisKey, proposalId]);
@@ -609,6 +615,28 @@ export function IntakeWorkspace(props: {
             </Field>
           </Section>
 
+          {props.caseStudies ? (
+            <Section
+              id="group-case-studies"
+              title="Case studies (optional)"
+              description="Examples of our past work, approved by an admin. Chosen ones are printed word for word under “Relevant experience”; the AI sees only their title and summary and may mention them."
+            >
+              <CaseStudyPicker
+                proposalId={proposalId}
+                canEdit={canEdit}
+                options={props.caseStudies.options}
+                chosenIds={caseStudyIds}
+                waiting={fingerprint !== savedPrint || ["saving", "stale", "signed_out", "forbidden"].includes(status.kind)}
+                getRevision={() => revisionRef.current}
+                onSaved={(revision, ids) => {
+                  revisionRef.current = revision;
+                  setCaseStudyIds(ids);
+                  setRevisionTick((t) => t + 1);
+                }}
+              />
+            </Section>
+          ) : null}
+
           <Section id="group-pricing" title="Pricing" description="All amounts are in US dollars. Prices are printed exactly as entered here; the AI never writes or changes them.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="f-pricing_type" label="How the price is stated" issues={fieldIssues("pricing_type")}>
@@ -756,6 +784,15 @@ export function IntakeWorkspace(props: {
               text("start_condition", form.intake.timeline_mode === "conditional" ? "Start condition" : "Start condition (optional)", {
                 placeholder: "e.g. Work starts within 5 business days of the signed proposal and deposit",
               })
+            ) : canEdit && props.fill ? (
+              // The field is hidden for this timeline type; keep its suggestion visible so it isn't lost.
+              <FieldSuggestion
+                controls={fillControls}
+                field="start_condition"
+                current={form.intake.start_condition}
+                onApply={(value) => setIntake("start_condition", value)}
+                unusableReason="A start condition is used only when the timeline is a duration or starts on a condition. Change the timeline type above to use it, or dismiss it."
+              />
             ) : null}
             {area("timeline_notes", "Timeline notes (optional)", "Phases or dependencies, in plain words.", 2)}
           </Section>

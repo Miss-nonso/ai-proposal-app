@@ -111,3 +111,49 @@ export async function archiveProposal(proposalId: string): Promise<{ ok: boolean
   }
   redirect("/");
 }
+
+export type CaseStudyChoiceResult =
+  | { status: "saved"; revision: number }
+  | { status: "stale"; currentRevision: number }
+  | { status: "signed_out" }
+  | { status: "forbidden"; message: string }
+  | { status: "invalid"; message: string }
+  | { status: "error"; message: string; reference: string };
+
+const caseStudyChoiceSchema = z.object({
+  proposalId: z.uuid(),
+  expectedRevision: z.number().int().min(1),
+  ids: z.array(z.uuid()).max(3, "Choose at most 3 case studies."),
+});
+
+/**
+ * Sets the case studies chosen for a proposal. Like autosave, it only applies
+ * to the latest revision; the database checks the owner, the status and that
+ * each case study is cleared, raises the revision and logs the change.
+ */
+export async function setProposalCaseStudies(input: unknown): Promise<CaseStudyChoiceResult> {
+  const parsed = caseStudyChoiceSchema.safeParse(input);
+  if (!parsed.success) return { status: "invalid", message: parsed.error.issues[0]?.message ?? "Invalid request." };
+  let session;
+  try {
+    session = await lookupSession();
+  } catch (err) {
+    const reported = await reportError(err, { area: "intake.case_studies.auth", path: `/proposals/${parsed.data.proposalId}` });
+    return { status: "error", message: "Nothing was changed: the service is unavailable.", reference: reported.reference };
+  }
+  if (!session) return { status: "signed_out" };
+  const { proposalId, expectedRevision, ids } = parsed.data;
+  const { data, error } = await session.supabase.rpc("set_proposal_case_studies", {
+    p_proposal_id: proposalId,
+    p_expected_revision: expectedRevision,
+    p_ids: ids,
+  });
+  if (error) {
+    if (error.code === "PX409") return { status: "stale", currentRevision: Number(/stale:(\d+)/.exec(error.message)?.[1] ?? NaN) };
+    if (error.code === "42501") return { status: "forbidden", message: error.message };
+    if (error.code === "22023") return { status: "invalid", message: error.message };
+    const reported = await reportError(error, { area: "intake.case_studies", userId: session.userId, path: `/proposals/${proposalId}` });
+    return { status: "error", message: `${reported.message} Nothing was changed.`, reference: reported.reference };
+  }
+  return { status: "saved", revision: Number(data) };
+}

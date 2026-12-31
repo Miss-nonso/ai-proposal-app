@@ -59,6 +59,7 @@ async function save(key: SettingKey, value: unknown, userId: string): Promise<Se
     return { ok: false, message: reported.message, reference: reported.reference };
   }
   revalidatePath("/admin/settings");
+  revalidatePath("/admin/content");
   return { ok: true, message: "Saved. New previews use it straight away; submitted versions keep the settings they were frozen with." };
 }
 

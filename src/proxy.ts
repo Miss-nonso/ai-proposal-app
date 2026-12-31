@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isAuthOutage } from "@/lib/auth/outage";
 
 /**
  * Runs before every page request:
@@ -38,9 +39,11 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // getClaims() verifies the JWT and refreshes an expired session.
-  const { data } = await supabase.auth.getClaims();
-  const signedIn = Boolean(data?.claims?.sub);
+  // getClaims() verifies the JWT and refreshes an expired session. If Auth
+  // can't be reached, don't send the visitor to sign in: the page checks again
+  // and shows "try again" (this gate is a convenience, not the security boundary).
+  const { data, error } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims?.sub) || (isAuthOutage(error) && request.cookies.getAll().some((c) => c.name.startsWith("sb-")));
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
