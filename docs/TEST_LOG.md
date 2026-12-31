@@ -480,6 +480,37 @@ logged under the admin. The settings were diffed against a saved copy afterwards
 | Playwright | Skipped by the owner (see open issues) |
 | Loom and reflection | Owner to record |
 
+## Stage 3
+
+Owner decisions 2026-12-31 (DECISIONS.md rows 27–29): the private link is created at submission and frozen into
+the client email; it expires at the end of the price-validity date in the business timezone; the visit log keeps
+the time and a short browser type only.
+
+### Checkpoint 3.1 — Private proposal link
+
+Migration 0017 applied 2026-12-31 (pre-tested in a rollback with every DB suite first). Deployed app,
+https://ai-proposal-app-iota.vercel.app, commits bf42433 and 5465a22. Invented client on PRO-2026-0008 (test).
+Times are UTC. With the owner's agreement (2026-12-31), I set and cleared the labelled placeholder company name and
+terms from the database console as the admin account (events `settings.changed` 02:58:56/58 and 03:18:56/58,
+logged under the admin); the settings were diffed against a saved copy afterwards: identical. Raw link tokens are
+not written here.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| L1 | Unknown and malformed links | 2026-12-31 | deployed | bf42433 | signed out | — | Opened `/p/<random 43 chars>`, `/p/short`, `/p/<random>/pdf`, POST `/p/<random>/request` | "Not found", no data; private headers | Both pages: "Link not found". PDF: 303 to the page. Request: 303 back to the page. Headers: `cache-control: private, no-store`, `referrer-policy: no-referrer`, `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY` | curl | Pass |
+| L2 | Link rules in the database | 2026-12-31 | shared DB (rolled back) | bf42433 | test users | — | `npm run db:test` (0017 suite, 6 checks) | All pass | Pass: created at submission, nothing shown before the send, only the server opens links; visits logged with a cleaned browser type; **expired** link shows no file or dates and a **new link can be requested** once a day (alerts the owner); only owner or manager revokes, once, logged; reopen revokes as replaced; a corrected address keeps the link. Expiry and "request a new link" are not run live (the nearest validity date is 30 Jan 2027) | psql output | Pass (DB only for expiry and request) |
+| L3 | Link in the frozen email (first run) | 2026-12-31 | deployed | bf42433 | salesperson | PRO-2026-0008 v6 | Reopened v5 (sent); Check before submitting; Submit | Email has `https://ai-proposal-app-iota.vercel.app/p/<token>` | **Fail.** The email had `…vercel.app/login/p/<token>`, which returns 404. The token's hash matched the link row and expiry was right (2027-01-30 23:00 UTC = end of 30 Jan in business time). Cause: `APP_BASE_URL` on Vercel ends in `/login`, and the code appended paths to it; alert emails built their links the same way. v6 was withdrawn before approval (03:03:31): link revoked as `replaced`, event `version.withdrawn` with `private_link_revoked: true` | DB + curl | Fail → fixed in L4 |
+| L3a | Fix | 2026-12-31 | local | 5465a22 | — | — | New `appUrl()` builds every app link from the origin of `APP_BASE_URL` only; used by private links and alert emails. Unit tests for a base URL ending in `/login` | — | 174/174 unit tests, lint and typecheck clean | vitest | Pass |
+| L4 | Retest: link in the frozen email | 2026-12-31 | deployed | 5465a22 | salesperson | PRO-2026-0008 v7 (69c5893c…) | Check before submitting; Submit (03:06) | Correct URL; hash matches | Email: "You can also view it online here until 30 January 2027: https://ai-proposal-app-iota.vercel.app/p/<token>"; SHA-256 of the token equals `token_hash`; expires 2027-01-30 23:00 UTC; PDF SHA-256 `e4be805f…c2ae` | DB | Pass |
+| L5 | Before the send | 2026-12-31 | deployed | 5465a22 | signed out; admin | PRO-2026-0008 v7 | Opened the link and its PDF; opened the version page | No file, no prices; visits logged | Page: "This proposal isn't available yet. Please use the email we sent you, or contact us." PDF: 303 to the page. Visits `not_available`, browser "Mail scanner or bot" (curl), no address or user-agent stored. Version page: "Not active yet (works once the email is accepted by the mail server)" | curl + page + DB | Pass |
+| L6 | Approve and send | 2026-12-31 | deployed | 5465a22 | admin | PRO-2026-0008 v7 | Approve (03:09); send page showed hap…aku, `[TEST]`, hash `e4be805f…`; Send now | Accepted once | "Sent: the mail server accepted the email to hap…aku (test mode)."; delivery dd232d28… `accepted_by_provider`, 250 response. Owner confirmed it arrived at 04:09 business time (subject "…replaces PRO-2026-0008 version 5") | page + DB + owner | Pass |
+| L7 | After the send | 2026-12-31 | deployed | 5465a22 | signed out; admin | PRO-2026-0008 v7 | Opened the link, its PDF, then the link in the browser pane; opened the version page | The approved file; visits listed | Page: reference, version 7, issue and validity dates, "Open the proposal (PDF)", "This link works until 30 January 2027". PDF: 200, `application/pdf`, inline, SHA-256 `e4be805f…c2ae` (= approved hash); headers private, no-store, no-referrer, noindex. Browser pane logged as "Chrome 156". Version page: "Status: Working" and all 7 visits (pre-send ones marked "(not available)") | curl + page + DB | Pass |
+| L8 | Revoke by hand | 2026-12-31 | deployed | 5465a22 | admin (manager rights) | PRO-2026-0008 v7 | "Revoke link" | Link stops; logged | Page: "This link is no longer available… has been withdrawn." PDF: 303. Link row `manual`, revoked by the admin 03:11:58; event `link.revoked`; later visits `revoked` | curl + DB | Pass |
+| L9 | Reopen after a manual revoke | 2026-12-31 | deployed | 5465a22 | salesperson | PRO-2026-0008 v7 | "Reopen to send a correction" (03:14:48) | Manual revoke kept | v7 superseded; link still `manual` at 03:11:58; event detail `private_link_revoked: false` | DB | Pass |
+| L10 | Second send | 2026-12-31 | deployed | 5465a22 | salesperson; admin | PRO-2026-0008 v8 (4c7ad7bc…) | Submit; approve; send to hap…aku; open the link and PDF | Works | Delivery b2d2a4dc… `accepted_by_provider`, 250; page shows version 8; PDF 200, SHA-256 `b3d88d17…09f0` (= approved hash). Owner confirmed it arrived at 04:17 business time (subject "…replaces PRO-2026-0008 version 7") | curl + DB + owner | Pass |
+| L11 | Reopen revokes as replaced | 2026-12-31 | deployed | 5465a22 | salesperson | PRO-2026-0008 v8 | "Reopen to send a correction" (03:18:35) | Link says replaced, same transaction | Page: "This proposal was replaced… Please use the latest proposal we sent you." PDF: 303. Link `replaced` at 03:18:35.500376, same timestamp as `version.reopened_after_send` (detail `private_link_revoked: true`); later visits `replaced` | curl + DB | Pass |
+| C7 | Clean-up | 2026-12-31 | deployed | 5465a22 | admin | — | — | Settings identical; switch off | Placeholder company and terms cleared, diff identical; switch `{"targets": [], "expires_at": null}` | DB diff | Pass |
+
 ## Open issues
 
 | Issue | Status |
@@ -517,3 +548,7 @@ logged under the admin. The settings were diffed against a saved copy afterwards
 | The admin page reads up to 5,000 AI runs from the last 15 days | Plenty for this business; move the sums into the database if usage grows |
 | Start-send step callable directly by trusted senders (security review R2) | Accepted risk (owner, 2026-12-31): causes a false "not confirmed" alert, never an email; logged under the caller. Revisit before launch |
 | A logging failure at send time did not show the error reference on the send page (D6) | Fixed in code (reference appended); verify live on the next failed send |
+| `APP_BASE_URL` on Vercel ends in `/login` (found in L3) | Fixed in code (5465a22): links use the origin only. Owner may also set the variable to `https://ai-proposal-app-iota.vercel.app`. Alert emails sent before 5465a22 linked to `/login/…` |
+| The version page says "Works until 31 Jan 2027, 00:00" while the email and public page say "until 30 January 2027" | Same moment, different wording; show "end of 30 Jan 2027" on the version page |
+| A correction's subject names only the version it replaces ("replaces … version 5" on v7), so the owner first read the v7 and v8 emails as v5 and v7 | Wording: consider adding the new version to the subject, or rely on the attachment name (`PRO-2026-0008-v7.pdf`) |
+| PRO-2026-0008 is a draft again (v8 reopened in L11) | Test item; leave it, or submit a new version when needed |
