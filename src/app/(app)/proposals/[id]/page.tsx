@@ -6,6 +6,7 @@ import { todayInTimeZone } from "@/lib/intake/dates";
 import { loadProposalForEdit } from "@/lib/proposals/load";
 import { computeBasis } from "@/lib/draft/basis";
 import { loadAiState } from "@/lib/proposals/load-ai";
+import { loadFillState } from "@/lib/proposals/load-fill";
 import { STATUS_LABELS } from "@/lib/proposals/status";
 import { defaultStep, isStepKey, nextAction, trackStage, type StepContext } from "@/lib/proposals/steps";
 import { loadVersions } from "@/lib/versions/load";
@@ -28,7 +29,8 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
   const { user, supabase } = await requireUserWithClient();
   const proposal = await loadProposalForEdit(supabase, user, id);
   if (!proposal) notFound();
-  const [aiState, versions] = await Promise.all([loadAiState(supabase, proposal.id), loadVersions(supabase, proposal.id)]);
+  const [aiState, versions, fill] = await Promise.all([loadAiState(supabase, proposal.id), loadVersions(supabase, proposal.id), loadFillState(supabase, proposal.id)]);
+  const fillableFiles = proposal.attachments.filter((a) => !a.is_internal && a.purpose !== "old_proposal" && (a.status === "read" || a.status === "partial") && a.extracted_chars > 0).length;
   const isOwner = proposal.ownerId === user.id;
 
   const today = todayInTimeZone(proposal.timeZone);
@@ -117,6 +119,8 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
               internalDomains={proposal.internalDomains}
               timeZone={proposal.timeZone}
               today={today}
+              fill={fill}
+              fillableFiles={fillableFiles}
             />
           ),
           draft: (

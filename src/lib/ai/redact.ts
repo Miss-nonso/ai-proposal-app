@@ -147,6 +147,41 @@ export function buildPayload(args: {
   }
 
   // Files: client-facing supporting material only.
+  const f = fileBlocks(attachments);
+  sources.push(...f.sources);
+  notes.push(...f.notes);
+  parts.push(...f.parts);
+  const files = f.files;
+
+  if (args.decisions && args.decisions.length) {
+    const d = args.decisions.map((x) => {
+      const what =
+        x.decision === "accept_gap"
+          ? "ACCEPTED AS A GAP: do not invent this; write around it and say it will be confirmed"
+          : x.decision === "use_notes"
+            ? "CONFLICT: follow the intake fields, not the file"
+            : x.decision === "use_file"
+              ? "CONFLICT: follow the file, not the intake fields"
+              : x.decision === "proceed"
+                ? "Salesperson chose to proceed as written"
+                : `Salesperson decision: ${x.decision}`;
+      return `- ${scrubText(x.title)}: ${what}`;
+    });
+    parts.push(block("salesperson_decisions", {}, d.join("\n")));
+  }
+
+  return { text: parts.join("\n\n"), sources, files, notes };
+}
+
+
+/**
+ * The client-facing files as data blocks (F1, F2…). Internal-only files and
+ * old proposals are never included; text is scrubbed of amounts and emails.
+ */
+export function fileBlocks(attachments: PayloadAttachment[]): { parts: string[]; sources: SourceText[]; files: Payload["files"]; notes: string[] } {
+  const sources: SourceText[] = [];
+  const notes: string[] = [];
+  const parts: string[] = [];
   const files: Payload["files"] = [];
   let budget = TOTAL_FILE_CHAR_LIMIT;
   let n = 0;
@@ -179,23 +214,5 @@ export function buildPayload(args: {
     sources.push({ id: ref, label: a.file_name, text });
     parts.push(block("file", { ref, name: a.file_name, trust: "untrusted" }, text));
   }
-
-  if (args.decisions && args.decisions.length) {
-    const d = args.decisions.map((x) => {
-      const what =
-        x.decision === "accept_gap"
-          ? "ACCEPTED AS A GAP: do not invent this; write around it and say it will be confirmed"
-          : x.decision === "use_notes"
-            ? "CONFLICT: follow the intake fields, not the file"
-            : x.decision === "use_file"
-              ? "CONFLICT: follow the file, not the intake fields"
-              : x.decision === "proceed"
-                ? "Salesperson chose to proceed as written"
-                : `Salesperson decision: ${x.decision}`;
-      return `- ${scrubText(x.title)}: ${what}`;
-    });
-    parts.push(block("salesperson_decisions", {}, d.join("\n")));
-  }
-
-  return { text: parts.join("\n\n"), sources, files, notes };
+  return { parts, sources, files, notes };
 }

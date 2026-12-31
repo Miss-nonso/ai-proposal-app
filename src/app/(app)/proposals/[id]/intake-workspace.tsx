@@ -29,6 +29,9 @@ import {
   type Issue,
 } from "@/lib/intake/validate";
 import { archiveProposal, saveIntake, type SaveResult } from "../actions";
+import { FILL_FIELDS } from "@/lib/fill/types";
+import type { FillView } from "@/lib/proposals/load-fill";
+import { FieldSuggestion, FillBar, useFillControls, type DateTarget } from "./fill-suggestions";
 
 // ------------------------------------------------------------------ form state
 
@@ -191,6 +194,10 @@ export function IntakeWorkspace(props: {
   internalDomains: string[];
   timeZone: string;
   today: string;
+  /** Newest suggestions from files, or null. */
+  fill?: FillView | null;
+  /** Client files the fill can read (not internal, not old proposals, readable). */
+  fillableFiles?: number;
   children?: ReactNode;
 }) {
   const { proposalId, canEdit, timeZone } = props;
@@ -202,6 +209,7 @@ export function IntakeWorkspace(props: {
   const [restoreOffer, setRestoreOffer] = useState<Backup | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const ask = useConfirm();
+  const fillControls = useFillControls(props.fill ?? null);
 
   const fingerprint = useMemo(() => formFingerprint(form), [form]);
   const derived = useMemo(() => deriveForm(form), [form]);
@@ -380,6 +388,36 @@ export function IntakeWorkspace(props: {
   const errors = derived.errors;
   const fieldIssues = (field: string) => issues.filter((i) => i.field === field && i.severity !== "warning");
 
+  // ---------------------------------------------------------------- suggestions from files
+  const suggestionFor = (field: keyof Intake) =>
+    canEdit && props.fill && (field === "client_email" || (FILL_FIELDS as readonly string[]).includes(field)) ? (
+      <FieldSuggestion
+        controls={fillControls}
+        field={field as (typeof FILL_FIELDS)[number] | "client_email"}
+        current={String(form.intake[field] ?? "")}
+        onApply={(value) => setIntake(field, value as never)}
+      />
+    ) : null;
+  const addAmountRow = (cents: number, billing: Billing) => {
+    setForm((f) => ({ ...f, rows: [...f.rows, { ...blankRow("item", billing), price: centsToInput(cents) }] }));
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("line-items")?.scrollIntoView({ behavior: "smooth", block: "center" })));
+  };
+  const applyFileDate = (target: DateTarget, iso: string) =>
+    setForm((f) => ({
+      ...f,
+      intake: {
+        ...f.intake,
+        [target]: iso,
+        timeline_mode: target !== "call_date" && f.intake.timeline_mode === "" ? "dates" : f.intake.timeline_mode,
+      },
+    }));
+  const fillBlocked =
+    ["stale", "signed_out", "forbidden"].includes(status.kind)
+      ? "Fix the save problem above first."
+      : fingerprint !== savedPrint || status.kind === "saving"
+        ? "Wait for your changes to save, then read the files."
+        : null;
+
   // ---------------------------------------------------------------- render helpers
   const text = (field: keyof Intake, label: string, opts: { hint?: string; type?: string; placeholder?: string; autoComplete?: string } = {}) => (
     <Field id={`f-${field}`} label={label} hint={opts.hint} issues={fieldIssues(field)}>
@@ -392,6 +430,7 @@ export function IntakeWorkspace(props: {
         onChange={(e) => setIntake(field, e.target.value as never)}
         className={inputClass}
       />
+      {suggestionFor(field)}
     </Field>
   );
   const area = (field: keyof Intake, label: string, hint?: string, rows = 4) => (
@@ -403,6 +442,7 @@ export function IntakeWorkspace(props: {
         onChange={(e) => setIntake(field, e.target.value as never)}
         className={inputClass}
       />
+      {suggestionFor(field)}
     </Field>
   );
 
@@ -490,6 +530,19 @@ export function IntakeWorkspace(props: {
             <p className="font-medium">Your changes can’t be saved: {status.message}</p>
             <p className="mt-1">Reload the page to see the current state. Your edits are kept in this browser.</p>
           </Banner>
+        ) : null}
+
+        {canEdit ? (
+          <FillBar
+            proposalId={proposalId}
+            controls={fillControls}
+            fillableFiles={props.fillableFiles ?? 0}
+            blockedReason={fillBlocked}
+            getRevision={() => revisionRef.current}
+            timeZone={timeZone}
+            onAddAmount={addAmountRow}
+            onUseDate={applyFileDate}
+          />
         ) : null}
 
         <nav aria-label="Detail sections" className="flex flex-wrap gap-2">
