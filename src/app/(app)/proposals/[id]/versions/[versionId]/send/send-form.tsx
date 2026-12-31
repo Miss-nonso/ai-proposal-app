@@ -19,7 +19,8 @@ export function SendForm({ versionId, pdfSha256, backHref }: { versionId: string
     try {
       const r = await sendVersion({ versionId, pdfSha256 });
       const tone = r.ok ? "ok" : r.state === "not_confirmed" || r.state === "already" || r.state === "sending" ? "warn" : "error";
-      setResult({ tone, text: r.message });
+      const ref = "reference" in r && r.reference && !r.message.includes(r.reference) ? ` (reference ${r.reference})` : "";
+      setResult({ tone, text: `${r.message}${ref}` });
     } catch {
       setResult({
         tone: "warn",

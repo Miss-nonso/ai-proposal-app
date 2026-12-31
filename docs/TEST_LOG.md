@@ -449,6 +449,37 @@ email never goes to Claude on this path.
 Local checks after the fixes: lint and typecheck clean, 165/165 unit tests, build OK; all DB suites pass with 0016
 (pre-test in a rollback, then after applying).
 
+### Stage 2 Definition of Done — refusals and PRD test 7 on the deployed app
+
+Commit 1212dc3 (security fixes, migration 0016) on https://ai-proposal-app-iota.vercel.app, 2026-12-31. Invented
+client on PRO-2026-0008 (test). With the owner's agreement (2026-12-31), I switched the failure switch on and off and
+set and cleared the labelled placeholder company name and terms from the database console as the admin account,
+using the same functions the admin pages use, so the browser could stay signed in as the salesperson. Each change is
+logged under the admin. The settings were diffed against a saved copy afterwards: identical.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| D1 | Test 5: superseded version | 2026-12-31 | deployed | 1212dc3 | admin (manager rights) | PRO-2026-0005 v6 (approved, reopened in 1.6, never sent) | Opened its send page; then called the start-send step with the admin's own session | Refused and logged; nothing recorded | Page: "This version is superseded. Only an approved version can be sent." (no Send button). Server: `ok:false`, reason `superseded`; event `delivery.refused` 02:06:22 UTC under the admin; 0 delivery rows | page + DB | Pass |
+| D2 | Test 5: expired and recipient-changed | 2026-12-31 | shared DB (rolled back) | 1212dc3 | test users | — | DB tests 0012 (S1) and 0014 (J1) | Refused | Pass in DB tests. Not run live: expiry needs a validity date in the past (nearest is 29 Jan 2027), and the intake is locked while a version is approved, so the recipient can't change from the app; the send-time check is a second safety net | psql output | Pass (DB only) |
+| D3 | Reopen a sent version | 2026-12-31 | deployed | 1212dc3 | salesperson | PRO-2026-0008 v4 | "Reopen to send a correction" | Draft; v4 replaced; logged | Proposal draft; v4 superseded; `version.reopened_after_send` 02:07:52 UTC | DB | Pass |
+| D4 | Test 7: PDF | 2026-12-31 | deployed | 1212dc3 | salesperson | PRO-2026-0008 | Switch "PDF creation" on; Check before submitting; Submit; switch off; Submit | Clear error, nothing submitted; retry works | "The PDF could not be created because the failure switch is on (testing). Nothing was submitted or changed…" (ERR-D7599VZS); 0 new versions or builds. Retry: v5 in review 02:13:54, SHA-256 `f830edc0…cae3`, subject "Corrected proposal … (replaces PRO-2026-0008 version 4)"; no AI run | page + DB | Pass |
+| D5 | Test 7: approval | 2026-12-31 | deployed | 1212dc3 | admin | PRO-2026-0008 v5 | Switch "Approval saving" on; Approve; switch off; Approve | Clear error, still in review; retry works | "The decision could not be saved because the failure switch is on (testing). Nothing changed…" (ERR-C92Q594E); v5 still `in_review`. Retry: approved 02:16:23 | page + DB | Pass |
+| D6 | Test 7: logging at send | 2026-12-31 | deployed | 1212dc3 | admin | PRO-2026-0008 v5 | Switch "Event logging" on; Send now | Nothing sent, nothing recorded | "This action could not be written to the log… Nothing changed… Nothing was sent."; 0 delivery rows; proposal still approved; error ERR-4BQN2XJP recorded. **Gap:** the page did not show the reference. Fixed after the run (send page appends the reference); written and checked locally, not yet seen live | page + DB | Pass (reference gap fixed, not yet verified live) |
+| D7 | Test 7: email | 2026-12-31 | deployed | 1212dc3 | admin | PRO-2026-0008 v5 | Switch "Email sending" on; Send now | Not sent, safe to retry | "Not sent: the failure switch is on (testing). Nothing was accepted by the mail server, so it is safe to try again. Reference ERR-V2NHSP34."; delivery attempt 1 `failed` (`ESIMULATED`); event `delivery.failed` | page + DB | Pass |
+| D8 | Retry sends once | 2026-12-31 | deployed + both mailboxes | 1212dc3 | admin | PRO-2026-0008 v5 | Switch off; Send now (goes through the new connection check from security fix R1) | Accepted on attempt 2; exactly one email | "Sent: the mail server accepted the email… (test mode)"; same delivery row d2957d4b…, attempt 2, "250 2.0.0 OK" 02:17:47 UTC, PDF hash `f830edc0…cae3`, Message-ID `<d2957d4b-….2@gmail.com>`; events started 1 → failed 1 → started 2 → accepted 2. Owner checked: **exactly one** v5 email in the recipient's inbox and **exactly one** in the Sent folder | DB + owner | Pass |
+| C6 | Clean-up | 2026-12-31 | deployed | 1212dc3 | admin | — | — | Switch off; settings identical | Switch `{"targets": [], "expires_at": null}`; placeholder company and terms cleared, diff identical | DB diff | Pass |
+
+### Stage 2 submission checkpoint
+
+| Item | Status |
+|------|--------|
+| App link | https://ai-proposal-app-iota.vercel.app/ |
+| Reviewer access | Account created by the owner in the Supabase dashboard (2026-12-31). Roles salesperson, manager and admin set on the Admin page by the admin (event `admin.user_access_changed` 02:32:31 UTC). The reviewer's address was added to the test-mode allow-list (event `settings.test_mode` 02:33:07 UTC; allow-list now 4 addresses, test mode on). The address is not written here (public repository); the owner shares the password directly |
+| Sample proposal (invented client) | PRO-2026-0008, Brightwater Tutoring Centre (invented): sent, bounced, readdressed, unconfirmed send resolved, then corrected and sent once (v5) |
+| Testing table | This log: Checkpoints 2.1–2.4, the security review and the Stage 2 Definition of Done rows, failed runs kept with their fix and retest |
+| Playwright | Skipped by the owner (see open issues) |
+| Loom and reflection | Owner to record |
+
 ## Open issues
 
 | Issue | Status |
@@ -470,7 +501,7 @@ Local checks after the fixes: lint and typecheck clean, 165/165 unit tests, buil
 | Default "2 rounds of revisions" may disagree with what was agreed in the call (PRO-2026-0005 says one round of feedback) | Owner to set the default in Settings; salesperson checks the Terms page in the preview |
 | A section added by regeneration stores a plain title in the database (the app and PDF use the standard titles) | Cosmetic; tidy in 1.5 |
 | Start condition is printed exactly as entered | By design (code owns dates); salesperson reviews it in the preview |
-| Stage 1 has no Playwright evidence | Owner chose to skip it; evidence is this log. Revisit if a repeatable browser suite is wanted before launch |
+| Stage 1 and Stage 2 have no Playwright evidence | Owner chose to skip it for both stages (Stage 2: 2026-12-31); evidence is this log. Revisit if a repeatable browser suite is wanted before launch |
 | Intake check summary could say "ready for drafting" above a blocking item (E1c); a "Fixed in the intake" decision displayed as "Answered in the intake" (E2) | Fixed and verified on the deployed app at e3fb8e8 (E1d) |
 | A refused sign-in (disabled account, wrong password) is not written to the event log | There's no signed-in actor; Supabase Auth keeps its own sign-in logs. Revisit if the owner wants failed sign-ins in the app's log |
 | The health check reports whether AI is configured (yes/no) | Accepted: no key or detail is shown |
@@ -485,3 +516,4 @@ Local checks after the fixes: lint and typecheck clean, 165/165 unit tests, buil
 | "Send again" for failed alert emails is tested only in the database | Run it live the first time an alert email fails |
 | The admin page reads up to 5,000 AI runs from the last 15 days | Plenty for this business; move the sums into the database if usage grows |
 | Start-send step callable directly by trusted senders (security review R2) | Accepted risk (owner, 2026-12-31): causes a false "not confirmed" alert, never an email; logged under the caller. Revisit before launch |
+| A logging failure at send time did not show the error reference on the send page (D6) | Fixed in code (reference appended); verify live on the next failed send |
