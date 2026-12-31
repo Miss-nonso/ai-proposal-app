@@ -562,8 +562,17 @@ Nothing here is verified on the deployed app yet, so none of it counts as done.
 | G15 | Checks | 2026-12-31 | local | uncommitted | — | — | `npx vitest run`, `npx tsc --noEmit`, `npm run lint`, `npm run build` | All clean | 208/208, clean, clean, build OK | output | Pass |
 | G16 | Section editor survives a reload | 2026-12-31 | local | uncommitted | admin | PRO-2026-0003 | Opened the Draft step to edit a section | Edit available | Not run: the only editable proposal with a draft belongs to another account, so it's read-only here. To do on the deployed app | — | Not run |
 
-Still to do on the deployed app after the persistence work is pushed: G2–G3, G10–G12 and G16 again; viewing the
-steps as a salesperson and as a manager (needs those accounts signed in).
+Deployed app at b97fc5b (part A + persistence), signed in by the owner as Nonso Daniels (salesperson + manager),
+viewing proposals owned by other accounts:
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| G17 | Opening step and wording as a manager viewing others' proposals | 2026-12-31 | deployed | b97fc5b | salesperson + manager (not owner) | PRO-2026-0003, -0004, -0006, -0007, -0008, -0009 | Loaded each page | Right step and track; read-only notice; no owner-only instructions | Steps: Draft, Details, Review, Review, Outcome, Files; tracks right; "You are viewing someone else’s proposal…" on all six; "v9 sent" on -0008. **Wording issue:** the next-step button said "Review and submit" (-0003) and "Add files" (-0009) to someone who can't do either. Fixed after the run: labels follow the viewer's rights (owner submits; owner or manager records outcomes; others "Open …"), and a manager viewing a version in review is told they can decide (3 unit tests; written and tested locally, not yet deployed) | page HTML | Pass (wording fix not yet live) |
+| G18 | Switching steps live | 2026-12-31 | deployed | b97fc5b | salesperson + manager | PRO-2026-0008 | Clicked Activity | Only Activity shown; `?step=activity`; step remembered | As expected; history newest first | page + screenshot | Pass |
+| G19 | Unsaved outcome note survives leaving the page | 2026-12-31 | deployed | b97fc5b | salesperson + manager | PRO-2026-0008 | Added text to the outcome note (not saved); went to the register; came back; pressed Discard | Note restored with the "not saved yet" message; Discard restores the saved note and removes the stored copy | As expected; the saved outcome was never changed | JS check | Pass |
+
+Still to do on the deployed app: autosave while on another step and the section editor (G10, G16) as an owner of
+an editable proposal; the salesperson-only view (Test Invitee); the wording fix from G17 once deployed.
 
 ## Open issues
 

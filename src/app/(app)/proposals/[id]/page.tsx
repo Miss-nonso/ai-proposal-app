@@ -39,6 +39,7 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
     hasAttachments: proposal.attachments.length > 0,
     hasCompany: proposal.intake.company_name.trim() !== "",
     isOwner,
+    isManager: hasRole(user, "manager"),
   };
   const initialStep = isStepKey(sp.step) ? sp.step : defaultStep(stepContext);
   const shownVersion = versions.find((v) => v.state === "in_review" || v.state === "approved") ?? versions[0];

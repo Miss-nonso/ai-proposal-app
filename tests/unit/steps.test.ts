@@ -59,6 +59,23 @@ describe("nextAction", () => {
   });
 });
 
+describe("button labels match what the viewer can do", () => {
+  it("only the owner is offered submit or add files", () => {
+    expect(nextAction(ctx({ hasCompany: true, hasDraft: true }))!.label).toBe("Review and submit");
+    expect(nextAction(ctx({ hasCompany: true, hasDraft: true, isOwner: false }))!.label).toBe("Open review");
+    expect(nextAction(ctx({}))!.label).toBe("Add files");
+    expect(nextAction(ctx({ isOwner: false }))!.label).toBe("Open files");
+  });
+  it("owner or manager may record the outcome; others just open it", () => {
+    expect(nextAction(ctx({ status: "delivered" }))!.label).toBe("Record outcome");
+    expect(nextAction(ctx({ status: "delivered", isOwner: false, isManager: true }))!.label).toBe("Record outcome");
+    expect(nextAction(ctx({ status: "delivered", isOwner: false }))!.label).toBe("Open outcome");
+  });
+  it("a manager looking at a version in review is told they can decide", () => {
+    expect(nextAction(ctx({ status: "awaiting_approval", isOwner: false, isManager: true }))!.text).toMatch(/approve it or ask for changes/);
+  });
+});
+
 describe("isStepKey", () => {
   it("accepts only known steps", () => {
     expect(isStepKey("review")).toBe(true);
