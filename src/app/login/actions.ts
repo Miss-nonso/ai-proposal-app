@@ -81,7 +81,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
   // Disabled accounts cannot sign in even with the right password.
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, is_active")
+    .select("id, is_active, must_change_password, temp_password_expires_at")
     .eq("id", data.user.id)
     .maybeSingle();
 
@@ -103,6 +103,13 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
     await supabase.auth.signOut();
     return { error: "This account is disabled. Contact your administrator.", email };
   }
+  // An invited account's temporary password stops working after 3 days (DECISIONS row 35).
+  const tempExpired =
+    profile.must_change_password && profile.temp_password_expires_at !== null && Date.parse(profile.temp_password_expires_at) < Date.now();
+  if (tempExpired) {
+    await supabase.auth.signOut();
+    return { error: "Your temporary password has expired. Ask your administrator to send a new one.", email };
+  }
 
   // Best effort: a failed sign-in log entry does not lock the user out,
   // but it is recorded as an error so it can be investigated.
@@ -111,5 +118,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
     await reportError(logError, { area: "auth.log_sign_in", userId: data.user.id, path: "/login" });
   }
 
+  // Until the temporary password is replaced, the account can only change it.
+  if (profile.must_change_password) redirect("/account/password");
   redirect(safeNextPath(next));
 }

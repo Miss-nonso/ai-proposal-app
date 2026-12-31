@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, type LoginState } from "./actions";
 
@@ -67,6 +68,12 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
+
+      <p className="text-center text-sm">
+        <Link href="/login/forgot" className="text-zinc-700 underline">
+          Forgot password?
+        </Link>
+      </p>
 
       <p className="text-center text-xs text-zinc-500">
         Accounts are created by your administrator. There is no public sign-up.

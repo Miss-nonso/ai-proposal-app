@@ -7,6 +7,7 @@ import { summariseAiCost, dayInTimeZone, type AiRunRow } from "@/lib/admin/ai-co
 import { FailureSwitchForm } from "./failure-switch-form";
 import { ResolveErrorButton, RetryAlertEmailButton } from "./row-actions";
 import { UserAccessForm } from "./user-access-form";
+import { AccountButtons, InviteForm } from "./account-forms";
 
 export const metadata: Metadata = { title: "Admin · Proposals" };
 
@@ -40,7 +41,7 @@ async function AdminContent() {
   const [usersRes, errorsRes, eventsRes, tzRes, switchRes, runsRes, aiSettingsRes, deliveriesRes, alertsRes] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, email, full_name, roles, is_active, created_at")
+      .select("id, email, full_name, roles, is_active, created_at, must_change_password, temp_password_expires_at, invited_at")
       .order("created_at", { ascending: true }),
     supabase
       .from("errors")
@@ -84,6 +85,7 @@ async function AdminContent() {
   const cost = summariseAiCost((runsRes.data ?? []) as AiRunRow[], timeZone);
   const capMicro = Number((aiSettingsRes.data?.value as { daily_spend_cap_micro_usd?: number } | null)?.daily_spend_cap_micro_usd ?? 3_000_000);
   const { today } = clock(timeZone);
+  const nowMs = Date.parse(new Date().toISOString());
   const todayMicro = cost.byDay.find((d) => d.key === today)?.micro ?? 0;
 
   // Proposal links for errors (from the ids the error details carry).
@@ -122,8 +124,7 @@ async function AdminContent() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Admin</h1>
         <p className="mt-1 text-sm text-zinc-600">
-          Times shown in {timeZone}. New accounts are added in the Supabase dashboard
-          (Authentication → Users), then given roles here.
+          Times shown in {timeZone}. Invite people under “Users and roles”; there is no public sign-up.
         </p>
         <p className="mt-2 text-sm">
           <a href="/admin/settings" className="font-medium text-zinc-900 underline">
@@ -135,6 +136,9 @@ async function AdminContent() {
 
       <section>
         <h2 className="text-lg font-semibold text-zinc-900">Users and roles</h2>
+        <div className="mt-3">
+          <InviteForm />
+        </div>
         <div className="mt-3 divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white">
           {users.map((u) => (
             <div key={u.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -143,9 +147,18 @@ async function AdminContent() {
                   {u.full_name}
                   {!u.is_active ? (
                     <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-700">disabled</span>
+                  ) : u.must_change_password ? (
+                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+                      {u.temp_password_expires_at && Date.parse(u.temp_password_expires_at) < nowMs
+                        ? "invite expired"
+                        : `invited, temporary password works until ${u.temp_password_expires_at ? formatWhen(u.temp_password_expires_at, timeZone) : "—"}`}
+                    </span>
                   ) : null}
                 </p>
                 <p className="text-sm text-zinc-600">{u.email}</p>
+                <div className="mt-2">
+                  <AccountButtons userId={u.id} email={u.email} pending={u.must_change_password} active={u.is_active} />
+                </div>
               </div>
               <UserAccessForm
                 userId={u.id}

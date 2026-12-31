@@ -7,6 +7,10 @@ export const RATE_LIMITS = {
   loginPerIp: { limit: 20, windowSeconds: 15 * 60 },
   loginPerEmail: { limit: 8, windowSeconds: 15 * 60 },
   pdfPreviewPerUser: { limit: 60, windowSeconds: 10 * 60 },
+  resetRequestPerIp: { limit: 10, windowSeconds: 60 * 60 },
+  resetRequestPerEmail: { limit: 3, windowSeconds: 60 * 60 },
+  resetSubmitPerIp: { limit: 20, windowSeconds: 15 * 60 },
+  passwordChangePerUser: { limit: 8, windowSeconds: 15 * 60 },
 } satisfies Record<string, RateLimitRule>;
 
 /**

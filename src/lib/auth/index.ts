@@ -23,7 +23,9 @@ type UserClient = Awaited<ReturnType<typeof createUserClient>>;
 type Lookup =
   | { status: "ok"; user: CurrentUser; supabase: UserClient }
   | { status: "signed_out" }
-  | { status: "disabled" };
+  | { status: "disabled" }
+  /** Invited account that hasn't replaced its temporary password yet: it has no access until it does. */
+  | { status: "password_change_required"; user: CurrentUser; supabase: UserClient; expired: boolean };
 
 /**
  * Looks up the signed-in user on every call — deliberately not cached — so a
@@ -41,7 +43,7 @@ export async function lookupCurrentUser(): Promise<Lookup> {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, email, full_name, job_title, roles, is_active")
+    .select("id, email, full_name, job_title, roles, is_active, must_change_password, temp_password_expires_at")
     .eq("id", authData.user.id)
     .maybeSingle();
 
@@ -50,17 +52,18 @@ export async function lookupCurrentUser(): Promise<Lookup> {
   // (or a missing profile, which is treated the same way).
   if (!profile || !profile.is_active) return { status: "disabled" };
 
-  return {
-    status: "ok",
-    supabase,
-    user: {
-      id: profile.id,
-      email: profile.email,
-      fullName: profile.full_name,
-      jobTitle: profile.job_title,
-      roles: profile.roles as Role[],
-    },
+  const user: CurrentUser = {
+    id: profile.id,
+    email: profile.email,
+    fullName: profile.full_name,
+    jobTitle: profile.job_title,
+    roles: profile.roles as Role[],
   };
+  if (profile.must_change_password) {
+    const exp = profile.temp_password_expires_at ? Date.parse(profile.temp_password_expires_at) : NaN;
+    return { status: "password_change_required", supabase, user, expired: Number.isFinite(exp) && exp < Date.now() };
+  }
+  return { status: "ok", supabase, user };
 }
 
 /**
@@ -84,6 +87,7 @@ export async function requireUser(): Promise<CurrentUser> {
   if (result.status === "ok") return result.user;
   // Sign the disabled user out (clears their cookies), then show the reason.
   if (result.status === "disabled") redirect("/auth/signout?reason=disabled");
+  if (result.status === "password_change_required") redirect("/account/password");
   redirect("/login");
 }
 
@@ -92,6 +96,7 @@ export async function requireUserWithClient(): Promise<{ user: CurrentUser; supa
   const result = await lookupCurrentUser();
   if (result.status === "ok") return { user: result.user, supabase: result.supabase };
   if (result.status === "disabled") redirect("/auth/signout?reason=disabled");
+  if (result.status === "password_change_required") redirect("/account/password");
   redirect("/login");
 }
 

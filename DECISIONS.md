@@ -39,6 +39,10 @@ Each row has a **proposed default** that the app will be built with until the ow
 | 31 | Can an outcome be changed? | Yes, by the owner or a manager; each change is logged with the previous values | Yes, logged | User, 2026-12-31 |
 | 32 | Reassigning a proposal whose version is in review or approved but unsent | The frozen version is untouched; the new owner is warned it is signed by the previous salesperson and replies go to them, and reopens to change it. Sends use the From name of whoever prepared the version | Keep it, warn | User, 2026-12-31 |
 | 33 | Follow-up reminders | One alert (in app and by email) to the owner at 09:00 business time on the follow-up date; if there is still no outcome or new date 3 days later, one alert to managers. If the owner's account is disabled, managers are alerted on the day | 09:00 to the owner, managers after 3 days | User, 2026-12-31 |
+| 34 | How does a new user get their first password? | The app makes a random temporary password and emails it with the invite (through the SMTP mailbox); the user must change it at first sign-in. Accepted risk: the temporary password sits in the user's mailbox and the Sent folder until it is changed or expires | Temporary password in the invite email | User, 2026-12-31 |
+| 35 | How long do invites and reset links work? | A temporary password stops working 3 days after the invite (resending makes a new one). A password-reset link works for 30 minutes, once | Invite 3 days, reset 30 minutes | User, 2026-12-31 |
+| 36 | Who can start a password reset? | The user ("Forgot password?" on the sign-in page: same reply whether or not the email has an account, rate-limited, nothing sent to disabled accounts) and the admin (from the users screen) | User and admin | User, 2026-12-31 |
+| 37 | How do reset links work? | The app's own one-time token (only its hash is stored). Opening the link only shows a form; it is used up when the form is submitted, so mail scanners can't spend it. Supabase's own emails are not used | App's own token | User, 2026-12-31 |
 
 ## Content the owner needs to supply
 

@@ -59,9 +59,9 @@ export async function POST(request: NextRequest) {
  */
 export async function GET(request: NextRequest) {
   const current = await lookupCurrentUser();
-  if (current.status === "ok") {
+  if (current.status === "ok" || current.status === "password_change_required") {
     const home = request.nextUrl.clone();
-    home.pathname = "/";
+    home.pathname = current.status === "ok" ? "/" : "/account/password";
     home.search = "";
     return NextResponse.redirect(home, { status: 303 });
   }

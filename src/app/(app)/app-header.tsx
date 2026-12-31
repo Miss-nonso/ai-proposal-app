@@ -37,6 +37,9 @@ export async function AppHeader() {
           >
             Alerts{unread ? ` (${unread})` : ""}
           </Link>
+          <Link href="/account/password" className="text-zinc-700 hover:text-zinc-900">
+            Password
+          </Link>
           <span className="hidden text-zinc-600 sm:inline">
             {user.fullName}
             <span className="ml-2 text-xs text-zinc-400">{user.roles.join(" · ")}</span>
