@@ -5,7 +5,7 @@
  */
 
 /** Targets offered in the admin switch (SMTP has no webhooks, so "webhook" is not offered). */
-export const FAILURE_TARGETS = ["ai", "pdf", "approval", "logging", "email"] as const;
+export const FAILURE_TARGETS = ["ai", "pdf", "approval", "logging", "email", "email_unconfirmed"] as const;
 export type FailureTarget = (typeof FAILURE_TARGETS)[number];
 
 export const FAILURE_TARGET_LABELS: Record<string, string> = {
@@ -14,6 +14,7 @@ export const FAILURE_TARGET_LABELS: Record<string, string> = {
   approval: "Approval saving",
   logging: "Event logging",
   email: "Email sending",
+  email_unconfirmed: "Email outcome lost after hand-over",
   webhook: "Delivery webhooks",
 };
 

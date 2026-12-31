@@ -9,6 +9,9 @@ const HINTS: Record<string, string> = {
   pdf: "Submitting for approval and the draft preview fail before a PDF is built.",
   approval: "Approve and Request changes fail; the version stays in review.",
   logging: "Every logged action fails and changes nothing (state and log are one transaction). Sign-in still works.",
+  email: "Sending fails before the mail server is contacted. Nothing goes out; the send can be tried again.",
+  email_unconfirmed:
+    "The email REALLY goes out, then the app forgets the outcome (as if the server died). Within about 15 minutes it is marked “not confirmed” and a manager must check the Sent folder. Use only with test-mode addresses.",
 };
 
 export function FailureSwitchForm({ active, targets, until }: { active: boolean; targets: string[]; until: string | null }) {

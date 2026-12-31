@@ -90,8 +90,12 @@ export async function sendApprovedVersion(supabase: UserClient, userId: string, 
     const { data: owner } = await admin.from("profiles").select("full_name").eq("id", p.owner_id).maybeSingle();
     const company = String((v.snapshot as { settings?: { profile?: { company_name?: string } } })?.settings?.profile?.company_name ?? "");
 
-    const { data: forced, error: swErr } = await admin.rpc("failure_active", { p_target: "email" });
+    const [{ data: forced, error: swErr }, { data: loseOutcome, error: sw2Err }] = await Promise.all([
+      admin.rpc("failure_active", { p_target: "email" }),
+      admin.rpc("failure_active", { p_target: "email_unconfirmed" }),
+    ]);
     if (swErr) throw swErr;
+    if (sw2Err) throw sw2Err;
     if (forced) {
       throw Object.assign(new Error("Simulated failure: email sending (failure switch is on)"), { code: "ESIMULATED" });
     }
@@ -116,6 +120,22 @@ export async function sendApprovedVersion(supabase: UserClient, userId: string, 
       attachment: { filename: `${p.reference}-v${v.number}.pdf`, content: bytes },
     });
     accepted = true;
+
+    if (loseOutcome) {
+      // Failure switch (testing): behave as if the server died right after hand-over. Nothing is
+      // recorded, so the row stays "sending" until the scheduled check marks it "not confirmed".
+      const rep = await reportError(new Error("Simulated failure: email outcome not recorded (failure switch is on)"), {
+        area: "delivery.finish",
+        userId,
+        details: { deliveryId, simulated: true },
+      });
+      return {
+        ok: false,
+        state: "sending",
+        message: `The outcome of this send was not recorded (failure switch: “Email outcome lost after hand-over”). Within about 15 minutes it will be marked “not confirmed” and a manager will be alerted. Do not send it again. Reference ${rep.reference}.`,
+        reference: rep.reference,
+      };
+    }
 
     const fErr = await finish("accepted", result.response, "");
     if (fErr) {
