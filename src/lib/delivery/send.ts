@@ -90,13 +90,15 @@ export async function sendApprovedVersion(supabase: UserClient, userId: string, 
     const { data: owner } = await admin.from("profiles").select("full_name").eq("id", p.owner_id).maybeSingle();
     const company = String((v.snapshot as { settings?: { profile?: { company_name?: string } } })?.settings?.profile?.company_name ?? "");
 
-    const [{ data: forced, error: swErr }, { data: loseOutcome, error: sw2Err }] = await Promise.all([
+    const [{ data: forced, error: swErr }, { data: loseOutcomeRaw, error: sw2Err }] = await Promise.all([
       admin.rpc("failure_active", { p_target: "email" }),
       admin.rpc("failure_active", { p_target: "email_unconfirmed" }),
     ]);
     if (swErr) throw swErr;
     if (sw2Err) throw sw2Err;
-    if (forced) {
+    // The email failure switches apply to test sends only, never to a real client send.
+    const loseOutcome = Boolean(loseOutcomeRaw) && Boolean(start.is_test);
+    if (forced && start.is_test) {
       throw Object.assign(new Error("Simulated failure: email sending (failure switch is on)"), { code: "ESIMULATED" });
     }
 
@@ -118,7 +120,7 @@ export async function sendApprovedVersion(supabase: UserClient, userId: string, 
       messageId: start.message_id!,
       headers: { "X-Proposal-Reference": `${p.reference} v${v.number}`, "X-Delivery-Id": deliveryId },
       attachment: { filename: `${p.reference}-v${v.number}.pdf`, content: bytes },
-    });
+    }, { checkFirst: true });
     accepted = true;
 
     if (loseOutcome) {

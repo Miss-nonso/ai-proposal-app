@@ -26,8 +26,12 @@ export type OutgoingEmail = {
  * Sends one email. Resolves with the server's reply when the server accepted it;
  * rejects with nodemailer's error (code / command / responseCode) otherwise.
  * Short timeouts keep the request inside the hosting function's time limit.
+ *
+ * With `checkFirst`, the connection and sign-in are checked on their own first
+ * (no message is offered), and an error there carries stage "connect": certainly
+ * nothing was sent. Errors from the real send carry stage "message".
  */
-export async function sendEmail(cfg: SmtpConfig, mail: OutgoingEmail): Promise<{ response: string }> {
+export async function sendEmail(cfg: SmtpConfig, mail: OutgoingEmail, opts: { checkFirst?: boolean } = {}): Promise<{ response: string }> {
   const transport = nodemailer.createTransport({
     host: cfg.host,
     port: cfg.port,
@@ -38,8 +42,21 @@ export async function sendEmail(cfg: SmtpConfig, mail: OutgoingEmail): Promise<{
     greetingTimeout: 10_000,
     socketTimeout: 30_000,
   });
+  const tag = (err: unknown, stage: "connect" | "message") => {
+    if (err && typeof err === "object") Object.assign(err, { stage });
+    return err;
+  };
   try {
-    const info = await transport.sendMail({
+    if (opts.checkFirst) {
+      try {
+        await transport.verify();
+      } catch (err) {
+        throw tag(err, "connect");
+      }
+    }
+    let info;
+    try {
+      info = await transport.sendMail({
       from: mail.from,
       to: mail.to,
       replyTo: mail.replyTo,
@@ -50,7 +67,10 @@ export async function sendEmail(cfg: SmtpConfig, mail: OutgoingEmail): Promise<{
       attachments: mail.attachment
         ? [{ filename: mail.attachment.filename, content: mail.attachment.content, contentType: "application/pdf" }]
         : [],
-    });
+      });
+    } catch (err) {
+      throw tag(err, "message");
+    }
     if (info.rejected?.length) {
       // The server refused the recipient; nothing was accepted for it.
       throw Object.assign(new Error("Recipient refused by the mail server"), { code: "EENVELOPE", command: "RCPT TO", response: String(info.response ?? "") });

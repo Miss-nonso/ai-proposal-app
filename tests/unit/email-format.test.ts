@@ -22,8 +22,8 @@ describe("email headers", () => {
 describe("SMTP error sorting", () => {
   it("treats failures before hand-over as not sent (safe to retry)", () => {
     expect(classifySmtpError({ code: "EAUTH", command: "AUTH PLAIN", responseCode: 535 })).toBe("failed");
-    expect(classifySmtpError({ code: "ECONNECTION", command: "CONN" })).toBe("failed");
-    expect(classifySmtpError({ code: "ETIMEDOUT", command: "CONN" })).toBe("failed");
+    expect(classifySmtpError({ code: "ECONNECTION", command: "CONN", stage: "connect" })).toBe("failed");
+    expect(classifySmtpError({ code: "ETIMEDOUT", command: "CONN", stage: "connect" })).toBe("failed");
     expect(classifySmtpError({ code: "EENVELOPE", command: "RCPT TO", responseCode: 550 })).toBe("failed");
     expect(classifySmtpError({ code: "EDNS" })).toBe("failed");
   });
@@ -32,6 +32,11 @@ describe("SMTP error sorting", () => {
   });
   it("treats a broken connection during or after hand-over as unknown", () => {
     expect(classifySmtpError({ code: "ETIMEDOUT", command: "DT" })).toBe("not_confirmed");
+    // nodemailer tags socket timeouts and dropped connections "CONN" at any stage, including
+    // while waiting for the final reply after the PDF was sent (security review, Stage 2).
+    expect(classifySmtpError({ code: "ETIMEDOUT", command: "CONN", stage: "message" })).toBe("not_confirmed");
+    expect(classifySmtpError({ code: "ECONNECTION", command: "CONN", stage: "message" })).toBe("not_confirmed");
+    expect(classifySmtpError({ code: "ECONNECTION", command: "CONN" })).toBe("not_confirmed");
     expect(classifySmtpError({ code: "ESOCKET" })).toBe("not_confirmed");
     expect(classifySmtpError({})).toBe("not_confirmed");
   });

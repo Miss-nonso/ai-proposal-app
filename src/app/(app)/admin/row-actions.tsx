@@ -57,12 +57,16 @@ export function ResolveErrorButton({ reference }: { reference: string }) {
   );
 }
 
-export function RetryAlertEmailButton({ alertId }: { alertId: string }) {
+export function RetryAlertEmailButton({ alertId, unclear }: { alertId: string; unclear: boolean }) {
   return (
     <RowButton
       label="Send again"
       busyLabel="Sending…"
-      confirm="Send this alert email again? It is an internal alert to a staff member, never to a client."
+      confirm={
+        unclear
+          ? "This alert email had no recorded outcome, so it may already have arrived. Send it again anyway? (Internal alert to a staff member, never to a client.)"
+          : "Send this alert email again? It is an internal alert to a staff member, never to a client."
+      }
       run={() => retryAlertEmail(alertId)}
     />
   );

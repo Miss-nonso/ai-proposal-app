@@ -225,6 +225,17 @@ begin
     raise exception 'FAIL: a version that did not bounce was readdressed';
   exception when sqlstate 'PX409' then null;
   end;
+  -- Same strict rule as the intake (0016): no list separators, quotes or angle brackets.
+  declare v_bad text;
+  begin
+    foreach v_bad in array array['a,b@invented.example', 'a;b@invented.example', '"a"@invented.example', 'a<b>@invented.example', 'a@invented'] loop
+      begin
+        perform public.readdress_version((select v::uuid from t where k = 'b'), v_bad, v_bad);
+        raise exception 'FAIL: loose corrected address accepted: %', v_bad;
+      exception when sqlstate '22023' then null;
+      end;
+    end loop;
+  end;
   v_new := public.readdress_version((select v::uuid from t where k = 'b'), ' Fixed@Invented.example', 'fixed@invented.example ');
   reset role;
   select * into nv from public.proposal_versions where id = v_new;

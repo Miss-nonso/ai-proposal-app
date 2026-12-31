@@ -4,6 +4,7 @@ import { z } from "zod";
 import { lookupCurrentUser } from "@/lib/auth";
 import { sendApprovedVersion, type SendResult } from "@/lib/delivery/send";
 import { reportError } from "@/lib/errors";
+import { isValidEmail } from "@/lib/intake/email";
 
 /** Sends one approved version to its approved recipient (everything is checked again on the server). */
 export async function sendVersion(input: unknown): Promise<SendResult> {
@@ -90,6 +91,7 @@ export async function readdressVersion(input: unknown): Promise<OutcomeResult> {
   const s = await signedIn("version.readdress.auth");
   if (!s.ok) return s.r;
   const d = parsed.data;
+  if (!isValidEmail(d.email)) return { ok: false, message: "Enter a valid email address (no commas, semicolons, quotes or angle brackets)." };
   const { data, error } = await s.c.supabase.rpc("readdress_version", { p_version_id: d.versionId, p_email: d.email, p_email_confirm: d.confirm });
   if (error) return rpcFailure(error, "version.readdress", s.c.user.id, { versionId: d.versionId });
   return { ok: true, versionId: data as string, message: "New version created with the same PDF and the corrected address. It needs approval before sending." };

@@ -230,7 +230,7 @@ async function AdminContent() {
                     {a.email_error ? ` · ${a.email_error}` : ""}
                   </p>
                 </div>
-                <RetryAlertEmailButton alertId={a.id} />
+                <RetryAlertEmailButton alertId={a.id} unclear={a.email_error.startsWith("No outcome")} />
               </li>
             ))}
           </ul>

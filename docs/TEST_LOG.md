@@ -419,6 +419,36 @@ errors with proposal links and "Mark resolved". Reminder wording fixed ("1 hour"
 | A9 | Send again for a failed alert email | 2026-12-31 | shared DB (rolled back) | f29df8c | test admin / manager | — | DB test 0015 check 4 | Admin only, once, logged; nobody can reset one directly | Pass. Not run live: no alert email has failed on the deployed app | psql output | Pass (DB only) |
 | C5 | Clean-up | 2026-12-31 | deployed | f29df8c | admin | — | — | Switch off | Failure switch `{"targets": [], "expires_at": null}`; PRO-2026-0008 v4 now sent (no more daily reminders) | DB | Pass |
 
+### Stage 2 security review — send path and scheduled jobs
+
+Read-only review by a separate reviewer (no edits, no calls to the deployed app, SELECTs on function privileges
+only) of the send path, SMTP formatting, alert emails, cron endpoints, admin actions, and the SQL in 0012–0015.
+I checked each finding against the code before fixing it. Fixes: migration `0016_security_review.sql` (applied
+2026-12-31) and app changes in the same commit.
+
+| # | Finding | Severity | Fix | Check | Status |
+|---|---------|----------|-----|-------|--------|
+| R1 | A socket timeout or dropped connection after the PDF was handed over was recorded as "failed, safe to try again", so a retry could send the client a second copy. The installed nodemailer tags every timeout and close `CONN` at any stage, and `CONN` was in the "before hand-over" list. My earlier unit test had the same wrong assumption | High | `CONN` and `ECONNECTION` no longer mean "not sent". Client sends now check the connection and sign-in on their own first; only a failure there, an explicit 4xx/5xx reply, or a pre-content command means "failed". Anything else is "not confirmed" | Unit tests: `ETIMEDOUT`/`ECONNECTION` tagged `CONN` during the send → not confirmed; during the connection check → failed | Fixed |
+| R2 | The start-send database step is callable directly by people already allowed to send (owner, manager). It creates a "sending" record without an email, which later raises a false "not confirmed" alert; the caller also picks the Message-ID domain | Medium | None: accepted by the owner (2026-12-31). It never sends an email, only trusted senders can do it, and it is logged under them | — | Accepted risk (see open issues) |
+| R3 | Lock order: start-send locked proposal → delivery; recording the outcome, a bounce or a resolution locked delivery → proposal, so two requests at once could deadlock (false "could not record" alarm, never a double send) | Low | 0016: those three lock the proposal first | All DB suites pass | Fixed |
+| R4 | A corrected (readdressed) address was checked with a looser rule than the intake (allowed `,` `;` `"` `<` `>`) | Low | 0016 uses the intake's strict rule; the server action also checks it | New DB checks: five loose addresses refused | Fixed |
+| R5 | The email failure switches would also affect real client sends while test mode is off | Low | The switches apply to test sends only | Code + switch hints updated | Fixed |
+| R6 | "Send again" re-queued alert emails whose outcome was unclear (could reach staff twice) | Low | The confirm dialog warns when the alert email had no recorded outcome | — | Fixed (warning) |
+| R7 | The new-user trigger function was executable by `anon` (calling it directly only errors) | Hygiene | 0016 revokes it | Profile trigger test still passes | Fixed |
+
+Checked and fine (reviewer, confirmed in `pg_proc`): server-only functions (outcome recording, alert claiming,
+scheduled checks, cron entry point, trigger functions) are not executable by signed-in users or `anon`. Every
+`SECURITY DEFINER` function sets `search_path=''`. Disabled accounts are refused everywhere. Start-send re-checks
+role, version, status, approval of the exact hash, the confirmed hash, validity, recipient and the allow-list, and
+concurrent clicks return "already". The stored PDF is re-hashed before attaching. Headers can't be injected (names
+are cleaned and nodemailer strips CR/LF), the From address is fixed and Message-IDs are generated on the server.
+Cron auth is timing-safe, requires a secret of at least 32 characters and returns 503 when it is unset. No
+`NEXT_PUBLIC_` secrets; server modules import `server-only`. Alert links use the server's base URL. The client
+email never goes to Claude on this path.
+
+Local checks after the fixes: lint and typecheck clean, 165/165 unit tests, build OK; all DB suites pass with 0016
+(pre-test in a rollback, then after applying).
+
 ## Open issues
 
 | Issue | Status |
@@ -454,3 +484,4 @@ errors with proposal links and "Mark resolved". Reminder wording fixed ("1 hour"
 | ERR-U4YZ3QY5 (2026-12-29 23:43): sign-in rate-limit check failed with "fetch failed" (could not reach Supabase) | Looks like a one-off network drop; watch for repeats |
 | "Send again" for failed alert emails is tested only in the database | Run it live the first time an alert email fails |
 | The admin page reads up to 5,000 AI runs from the last 15 days | Plenty for this business; move the sums into the database if usage grows |
+| Start-send step callable directly by trusted senders (security review R2) | Accepted risk (owner, 2026-12-31): causes a false "not confirmed" alert, never an email; logged under the caller. Revisit before launch |
