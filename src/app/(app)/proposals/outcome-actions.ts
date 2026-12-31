@@ -51,7 +51,8 @@ export async function reassignProposal(input: unknown): Promise<ActionOutcome> {
   if (!s.ok) return s.r;
   const { error } = await s.c.supabase.rpc("reassign_proposal", { p_proposal_id: d.proposalId, p_to: d.to, p_note: d.note });
   if (error) return rpcFailure(error, "proposal.reassign", s.c.user.id, { proposalId: d.proposalId });
-  return { ok: true, message: "Reassigned. The new owner was alerted." };
+  // No alert is created when managers reassign to themselves.
+  return { ok: true, message: d.to === s.c.user.id ? "Reassigned to you." : "Reassigned. The new owner was alerted." };
 }
 
 /** A manager moves all of one person's proposals to another active salesperson. */
@@ -69,7 +70,7 @@ export async function reassignAll(input: unknown): Promise<ActionOutcome> {
   return {
     ok: true,
     message:
-      `${moved} proposal${moved === 1 ? "" : "s"} reassigned. The new owner was alerted.` +
+      `${moved} proposal${moved === 1 ? "" : "s"} reassigned.${d.to === s.c.user.id ? "" : " The new owner was alerted."}` +
       (skipped ? ` ${skipped} skipped because a send is in progress or unconfirmed; resolve ${skipped === 1 ? "it" : "them"}, then reassign.` : ""),
   };
 }

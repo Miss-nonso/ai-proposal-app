@@ -511,6 +511,31 @@ not written here.
 | L11 | Reopen revokes as replaced | 2026-12-31 | deployed | 5465a22 | salesperson | PRO-2026-0008 v8 | "Reopen to send a correction" (03:18:35) | Link says replaced, same transaction | Page: "This proposal was replaced… Please use the latest proposal we sent you." PDF: 303. Link `replaced` at 03:18:35.500376, same timestamp as `version.reopened_after_send` (detail `private_link_revoked: true`); later visits `replaced` | curl + DB | Pass |
 | C7 | Clean-up | 2026-12-31 | deployed | 5465a22 | admin | — | — | Settings identical; switch off | Placeholder company and terms cleared, diff identical; switch `{"targets": [], "expires_at": null}` | DB diff | Pass |
 
+### Checkpoint 3.2 — Outcomes, follow-up and reassignment
+
+Decided with the owner on 2026-12-31 (DECISIONS rows 30–33). Migration 0018 applied 2026-12-31 03:50 UTC
+(pre-tested in a rollback with every DB suite first). Deployed app at 400f98c. Invented client on PRO-2026-0008
+(test). Times are UTC. With the owner's agreement, I set and cleared the labelled placeholder company name and
+terms from the database console as the admin so v9 could be submitted (logged under the admin); the settings
+were diffed against a saved copy afterwards: identical. The owner agreed to use the admin's four proposals for the
+bulk move; all four were moved back.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| O1 | Outcome rules in the database | 2026-12-31 | shared DB (rolled back) | 400f98c | test users | — | `npm run db:test` (0018 suite, 5 checks) after applying | All pass | Pass: outcome and follow-up only on a sent proposal, by the owner or a manager, with valid reasons and dates; changes logged with the previous values, Won/Lost clear the follow-up; reminders to the owner once on the day and managers once 3 days later (managers on the day if the owner is disabled); reassignment by managers only, to an active salesperson, frozen versions unchanged, sends in progress refused or skipped; privileges | psql output | Pass |
+| O2 | Scheduled checks still run | 2026-12-31 | shared DB | 400f98c | system | — | Ran the redefined checks inside a rolled-back transaction; waited for the next pg_cron run | Completes; new counters | `{"expired":0,"reminders":0,"stuck_sends":0,"follow_up_reminders":0,"follow_up_escalations":0,…}`; pg_cron run 03:55:00 `succeeded` | psql | Pass |
+| O3 | No outcome before sending | 2026-12-31 | deployed | 400f98c | salesperson | PRO-2026-0008 (draft) | Opened the proposal | No outcome panel for a draft (non-manager) | Panel not shown | page | Pass |
+| O4 | Send a version to test on | 2026-12-31 | deployed | 400f98c | salesperson; admin | PRO-2026-0008 v9 (c99e99ea…) | Submit (03:58:40); approve (04:00:34); send to hap…aku | Accepted once | Delivery ec3b4618… `accepted_by_provider`, 250 (04:00:50); PDF SHA-256 `20dd3b25…e86c` | page + DB | Pass |
+| O5 | Reason required | 2026-12-31 | deployed | 400f98c | admin (manager rights) | PRO-2026-0008 | Chose No response without a reason; Save | Refused | "Choose why there was no response." Nothing saved | page | Pass |
+| O6 | Record No response and a follow-up date | 2026-12-31 | deployed | 400f98c | admin | PRO-2026-0008 | Reason "Went quiet"; Save. Follow-up 31 Dec 2026; Save date | Saved and logged; delivery status unchanged | Panel: "No response (went quiet) · chinonsodaniels2020, 31 Dec 2026, 05:01". Events `proposal.outcome_set` 04:01:46, `proposal.follow_up_set` 04:02:08; status still `accepted_by_provider` | page + DB | Pass |
+| O7 | Register filters | 2026-12-31 | deployed | 400f98c | admin | PRO-2026-0008 | `/?due=1`, then `/?outcome=lost` after O9 | Only matching rows | Due: "1 of 8", row shows "No response (went quiet)" and "Due 31 Dec". Lost: "1 of 8", "Lost (other)", next action "Nothing to do" | page | Pass |
+| O8 | Change to Won | 2026-12-31 | deployed | 400f98c | admin | PRO-2026-0008 | Chose Won; Save change; confirm | Confirm shown; follow-up cleared; logged with previous | Confirm: "Change the outcome from No response to Won? The change is logged." "Saved: Won. Any follow-up date was cleared."; follow-up section gone. Event `proposal.outcome_changed` 04:02:37, previous `no_response`, `follow_up_cleared: true` | page + DB | Pass |
+| O9 | Lost, "other" needs a note | 2026-12-31 | deployed | 400f98c | admin | PRO-2026-0008 | Lost + Other without a note; then with a note | Refused, then saved | "Say what the other reason was in the note."; then saved with the note; event `proposal.outcome_changed` 04:03:07, previous `won` | page + DB | Pass |
+| O10 | Reassign one proposal | 2026-12-31 | deployed | 400f98c | admin | PRO-2026-0008 | Reassign to the admin (04:03:55); back to the salesperson with a note (04:04:19) | Owner changes; logged; new owner alerted; frozen version unchanged; warning shown | Confirm shown; owner changed both times; two `proposal.reassigned` events (note saved); one alert "PRO-2026-0008 is now yours" to the salesperson, emailed. While the admin owned it: "Version 9 (approved) was prepared by chinonsodaniels. Its email is signed by chinonsodaniels, sent with chinonsodaniels’s name, and replies go to …". v9 still prepared by the salesperson, same hash, approved. **Wording bug:** reassigning to yourself said "The new owner was alerted" though no alert is created; fixed after the run (written and checked locally, not yet deployed) | page + DB | Pass (wording fixed, not yet verified live) |
+| O11 | Reassign all | 2026-12-31 | deployed | 400f98c | admin | PRO-2026-0001, -0002, -0004, -0006 | Team page: from the admin (4) to the salesperson; confirm | All moved, logged, alerted | "4 proposals reassigned."; Team table 8 / 0 / 0; event `proposals.reassigned_all` 04:04:54; 4 alerts to the salesperson, all emailed. PRO-2026-0006 (v2 in review, prepared by the admin) showed the warning naming the admin and the admin's reply-to address | page + DB | Pass |
+| O12 | Move back | 2026-12-31 | deployed | 400f98c | admin | same four | Reassign each to the admin from its page | Original owners restored | All four back with the admin; the warning on PRO-2026-0006 gone; 10 `proposal.reassigned` events in total | DB | Pass |
+| C8 | Clean-up | 2026-12-31 | deployed | 400f98c | admin | — | — | Settings identical; owners as before | Placeholders cleared, diff identical; owners as before the run | DB diff | Pass |
+
 ## Open issues
 
 | Issue | Status |
@@ -551,4 +576,7 @@ not written here.
 | `APP_BASE_URL` on Vercel ends in `/login` (found in L3) | Fixed in code (5465a22): links use the origin only. Owner may also set the variable to `https://ai-proposal-app-iota.vercel.app`. Alert emails sent before 5465a22 linked to `/login/…` |
 | The version page says "Works until 31 Jan 2027, 00:00" while the email and public page say "until 30 January 2027" | Same moment, different wording; show "end of 30 Jan 2027" on the version page |
 | A correction's subject names only the version it replaces ("replaces … version 5" on v7), so the owner first read the v7 and v8 emails as v5 and v7 | Wording: consider adding the new version to the subject, or rely on the attachment name (`PRO-2026-0008-v7.pdf`) |
-| PRO-2026-0008 is a draft again (v8 reopened in L11) | Test item; leave it, or submit a new version when needed |
+| PRO-2026-0008 is a draft again (v8 reopened in L11) | Closed: v9 sent in 3.2 (O4); now marked Lost (test) |
+| The 09:00 follow-up reminder has not fired live yet | Covered by the DB test (O1); see it live the first time a real follow-up date arrives |
+| A readdressed version's From name is the person who readdressed it | Rare (needs a bounce plus a reassignment); its body still carries the original signature |
+| Reassigning to yourself said "The new owner was alerted" (O10) | Fixed in code; verify on the next deploy |
