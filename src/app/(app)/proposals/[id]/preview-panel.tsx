@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { INTAKE_STATE_EVENT, type IntakeStateDetail } from "@/lib/proposals/intake-events";
+import { usePanelVisible } from "./proposal-steps";
 
 /**
  * Live PDF preview of the working proposal (watermarked draft). It reloads
@@ -13,6 +14,8 @@ export function PreviewPanel({ proposalId, draftVersion, initialRevision }: { pr
   const [nonce, setNonce] = useState(0);
   const [src, setSrc] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Don't build PDFs for a step nobody is looking at; catch up when it is shown.
+  const visible = usePanelVisible();
 
   useEffect(() => {
     const onState = (e: Event) => {
@@ -25,7 +28,7 @@ export function PreviewPanel({ proposalId, draftVersion, initialRevision }: { pr
 
   // Debounced reload whenever something the PDF prints has been saved.
   useEffect(() => {
-    if (!open) return;
+    if (!open || !visible) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setSrc(`/api/proposals/${proposalId}/preview?r=${revision}&d=${encodeURIComponent(draftVersion)}&n=${nonce}`);
@@ -33,7 +36,7 @@ export function PreviewPanel({ proposalId, draftVersion, initialRevision }: { pr
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [open, proposalId, revision, draftVersion, nonce]);
+  }, [open, visible, proposalId, revision, draftVersion, nonce]);
 
   return (
     <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5">

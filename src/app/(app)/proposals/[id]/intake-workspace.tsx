@@ -2,7 +2,7 @@
 
 import { useConfirm } from "@/components/confirm-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { INTAKE_BASIS_EVENT, INTAKE_STATE_EVENT } from "@/lib/proposals/intake-events";
+import { INTAKE_BASIS_EVENT, INTAKE_STATE_EVENT, REVEAL_EVENT, publishIntakeIssues } from "@/lib/proposals/intake-events";
 import { computeBasis } from "@/lib/draft/basis";
 import { formatMoney } from "@/lib/money";
 import { formatIsoDate } from "@/lib/intake/dates";
@@ -355,6 +355,20 @@ export function IntakeWorkspace(props: {
     [derived, props.today, props.salespersonEmail, props.internalDomains, duplicates, props.attachments],
   );
   const counts = summarize(issues);
+
+  // Tell the step bar how many things need attention.
+  useEffect(() => {
+    publishIntakeIssues({ proposalId, blocking: counts.blocking, confirm: counts.confirm, warning: counts.warning });
+  }, [counts.blocking, counts.confirm, counts.warning, proposalId]);
+  const groupCounts = useMemo(() => {
+    const out: Record<GroupKey, number> = { client: 0, needs: 0, pricing: 0, timeline: 0 };
+    for (const i of issues) {
+      if (i.severity === "warning") continue;
+      const g = groupOf(i.field);
+      if (g) out[g] += 1;
+    }
+    return out;
+  }, [issues]);
   const totals = useMemo(() => computeTotals(derived.lineItems, derived.intake.pricing_type), [derived]);
 
   // Tell the draft sections which intake parts changed (for "may be out of date").
@@ -394,9 +408,17 @@ export function IntakeWorkspace(props: {
 
   const jumpTo = (field: string) => {
     const id = field.startsWith("line_items.") ? `line-${field.split(".")[1]}` : field === "line_items" ? "line-items" : field === "attachments" ? "attachments" : `f-${field}`;
-    const el = document.getElementById(id);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) el.focus({ preventScroll: true });
+    // The target may be on another step (files): ask the step layout to show it first.
+    window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: { elementId: id } }));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const el = document.getElementById(id);
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || el?.tabIndex === -1) {
+          (el as HTMLElement).focus({ preventScroll: true });
+        }
+      }),
+    );
   };
 
   return (
@@ -470,8 +492,26 @@ export function IntakeWorkspace(props: {
           </Banner>
         ) : null}
 
+        <nav aria-label="Detail sections" className="flex flex-wrap gap-2">
+          {GROUPS.map((g) => (
+            <a
+              key={g.key}
+              href={`#group-${g.key}`}
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById(`group-${g.key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="inline-flex min-h-9 items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-sm text-zinc-800 hover:border-zinc-400"
+            >
+              <span aria-hidden className={`h-2 w-2 rounded-full ${groupCounts[g.key] ? "bg-red-500" : "bg-emerald-500"}`} />
+              {g.label}
+              <span className="text-xs text-zinc-500">{groupCounts[g.key] ? `${groupCounts[g.key]} to fix` : "OK"}</span>
+            </a>
+          ))}
+        </nav>
+
         <fieldset disabled={!canEdit} className="space-y-6 disabled:opacity-90">
-          <Section title="Client" description="Who the proposal is for. The client’s email address is never sent to the AI.">
+          <Section id="group-client" title="Client" description="Who the proposal is for. The client’s email address is never sent to the AI.">
             <div className="grid gap-4 sm:grid-cols-2">
               {text("company_name", "Company name", { autoComplete: "organization" })}
               {text("contact_name", "Contact name")}
@@ -497,7 +537,7 @@ export function IntakeWorkspace(props: {
             </div>
           </Section>
 
-          <Section title="What they need" description="Write in your own words. Pasted text is treated as information only; instructions inside it are ignored.">
+          <Section id="group-needs" title="What they need" description="Write in your own words. Pasted text is treated as information only; instructions inside it are ignored.">
             {area("client_needs", "Summary of the client’s needs")}
             {area("project_scope", "Project scope", "What is included. Be specific; anything not written here won’t be promised.", 6)}
             {area("goals", "Goals and objectives", undefined, 3)}
@@ -516,7 +556,7 @@ export function IntakeWorkspace(props: {
             </Field>
           </Section>
 
-          <Section title="Pricing" description="All amounts are in US dollars. Prices are printed exactly as entered here; the AI never writes or changes them.">
+          <Section id="group-pricing" title="Pricing" description="All amounts are in US dollars. Prices are printed exactly as entered here; the AI never writes or changes them.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="f-pricing_type" label="How the price is stated" issues={fieldIssues("pricing_type")}>
                 <select id="f-pricing_type" value={form.intake.pricing_type} onChange={(e) => setIntake("pricing_type", e.target.value as Intake["pricing_type"])} className={inputClass}>
@@ -630,7 +670,7 @@ export function IntakeWorkspace(props: {
             </div>
           </Section>
 
-          <Section title="Timeline" description="Dates are printed exactly as entered. Use a start condition if the start date isn’t known yet.">
+          <Section id="group-timeline" title="Timeline" description="Dates are printed exactly as entered. Use a start condition if the start date isn’t known yet.">
             <Field id="f-timeline_mode" label="How the timeline is stated" issues={fieldIssues("timeline_mode")}>
               <select id="f-timeline_mode" value={form.intake.timeline_mode} onChange={(e) => setIntake("timeline_mode", e.target.value as Intake["timeline_mode"])} className={`${inputClass} sm:max-w-sm`}>
                 <option value="">Choose…</option>
@@ -691,7 +731,7 @@ export function IntakeWorkspace(props: {
       </div>
 
       {/* ------------------------------------------------------------ side panel */}
-      <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
         {canEdit ? <SaveIndicator status={status} timeZone={timeZone} dirty={fingerprint !== savedPrint} onRetry={() => void save()} /> : null}
 
         <div className="rounded-xl border border-zinc-200 bg-white p-4">
@@ -759,9 +799,28 @@ const buttonPrimary = "rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium te
 const buttonSecondary = "rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-800 hover:bg-zinc-50 disabled:opacity-50";
 const iconButton = "rounded px-1.5 py-0.5 hover:bg-zinc-100 disabled:opacity-30";
 
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+type GroupKey = "client" | "needs" | "pricing" | "timeline";
+const GROUPS: { key: GroupKey; label: string }[] = [
+  { key: "client", label: "Client" },
+  { key: "needs", label: "What they need" },
+  { key: "pricing", label: "Pricing" },
+  { key: "timeline", label: "Timeline" },
+];
+const GROUP_FIELDS: Record<GroupKey, string[]> = {
+  client: ["company_name", "contact_name", "greeting_name", "client_email", "client_email_confirmed", "call_date"],
+  needs: ["client_needs", "project_scope", "goals", "recommended_services", "deliverables"],
+  pricing: ["pricing_type", "tax_treatment", "line_items", "deposit_mode", "deposit_bps", "payment_terms", "validity_days", "discount"],
+  timeline: ["timeline_mode", "duration_value", "duration_unit", "start_date", "end_date", "start_condition", "timeline_notes"],
+};
+function groupOf(field: string): GroupKey | null {
+  const base = field.split(".")[0];
+  for (const g of GROUPS) if (GROUP_FIELDS[g.key].includes(base)) return g.key;
+  return null;
+}
+
+function Section({ id, title, description, children }: { id?: string; title: string; description?: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5">
+    <section id={id} className="scroll-mt-20 space-y-4 rounded-xl border border-zinc-200 bg-white p-5">
       <div>
         <h2 className="text-base font-semibold text-zinc-900">{title}</h2>
         {description ? <p className="mt-0.5 text-sm text-zinc-500">{description}</p> : null}

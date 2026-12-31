@@ -345,6 +345,30 @@ Decided with the owner on 2026-12-31 (DECISIONS rows 34–37).
 
 What could break: the redirect to "Choose a new password" could lock everyone out, the admin included (the page and sign-out must stay reachable); the change to the "active user" check touches every row-level policy (existing accounts must be unaffected); the reset form could reveal which addresses have accounts through its wording or timing; creating the login account and recording the invite are two steps (a failure in between must leave an account that can't sign in, not a half-active one); old sessions must really stop working after a reset.
 
+### Checkpoint 3.3b — Guided flow and fill from uploads
+
+Agreed with the owner on 2026-12-31 (DECISIONS row 38) after the current intake felt like one long form. The clickable mockup (Start · Details · Draft · Review, plus a proposal overview) is the reference design. It is kept outside the repository and uses invented data only.
+
+**A. Guided layout (existing features, new arrangement).**
+
+- The new-proposal page becomes four steps with a step bar: **Start** (add files or paste notes, or skip and type), **Details** (the intake fields in groups: client, project, scope and deliverables, pricing, timeline), **Draft** (section list, editor, live preview, regenerate one section) and **Review** (PDF preview, checklist, money and validity summary, approver, submit).
+- Each step shows only what that step needs. A summary bar shows how many details are confirmed, need a check, conflict or are missing, and "Needs attention" jumps between them.
+- The proposal page becomes an overview: a status track (Draft → In review → Approved → Sent), one "what happens next" banner with the action that fits the current state, and tabs (Overview / Versions / Activity / Outcome) in place of stacked panels.
+- Nothing about saving, revisions, approval, the frozen PDF or sending changes. Every action keeps its current server checks and Postgres function. Manual entry stays complete: every field can still be typed without uploading anything.
+
+**B. Fill the details from uploads.**
+
+- After files are read (the existing extraction from Checkpoint 1.2), the salesperson can ask for the details to be filled in.
+- **Claude suggests only the written fields**: client needs, scope, goals, recommended services, deliverables, timeline wording, contact and greeting name. Each suggestion comes with the file and the exact sentence it came from. Code checks that the sentence is really in the extracted text; if it isn't, the suggestion is marked "unverified source".
+- **Code, not Claude, finds amounts, email addresses and dates** in the files. A found amount is offered as a pricing line suggestion (billing type chosen by the salesperson; one-off and monthly kept apart). Claude never sees them, as before.
+- **Never used for filling:** internal notes and internal-only files (never read for this and never sent to Claude). Files marked **old proposal** are used for tone and structure only; their client names, prices and dates are never offered as suggestions.
+- **Nothing is applied silently.** Each suggestion shows as "From file · check" until the salesperson accepts or edits it. An empty field stays empty; a field already typed is never overwritten (the suggestion is shown beside it).
+- **Conflicts** between files (or between a file and typed notes) show both versions with their sources; the salesperson picks one, and the choice is logged (same rule as Checkpoint 1.3).
+- **Missing** required details are marked, with a question to ask the client. "Write the draft" stays blocked by the existing gap rules.
+- Uploaded text stays untrusted data: an instruction inside a file changes nothing (test case). Token caps, daily limits and the spend ceiling apply to the fill call, which is logged like every other AI run.
+
+What could break: the new layout could hide an action or a warning that the old page showed (check every state of a proposal against the current page before switching); a suggestion could overwrite text the salesperson typed; an amount or email could slip into the text sent to Claude (code check plus a test with a planted price and email); an old proposal's client name could be offered as a suggestion; a quote could be matched in the wrong file; the fill call adds AI cost per proposal (measured on the same 5 invented intakes used in Checkpoint 1.3).
+
 ### Checkpoint 3.4 — Content library and exports
 
 - Content library screen: company profile, case studies, rate card and standard terms, with version history (who changed what, when). Changing them never alters frozen versions.

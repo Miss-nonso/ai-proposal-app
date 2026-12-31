@@ -43,6 +43,7 @@ Each row has a **proposed default** that the app will be built with until the ow
 | 35 | How long do invites and reset links work? | A temporary password stops working 3 days after the invite (resending makes a new one). A password-reset link works for 30 minutes, once | Invite 3 days, reset 30 minutes | User, 2026-12-31 |
 | 36 | Who can start a password reset? | The user ("Forgot password?" on the sign-in page: same reply whether or not the email has an account, rate-limited, nothing sent to disabled accounts) and the admin (from the users screen) | User and admin | User, 2026-12-31 |
 | 37 | How do reset links work? | The app's own one-time token (only its hash is stored). Opening the link only shows a form; it is used up when the form is submitted, so mail scanners can't spend it. Supabase's own emails are not used | App's own token | User, 2026-12-31 |
+| 38 | The intake feels like one long form; can uploads do the typing? | Add Checkpoint 3.3b before the content library: a four-step guided flow (Start, Details, Draft, Review) and a proposal overview with tabs, plus filling the details from uploaded files. Claude suggests written fields only, each with its source sentence; code finds amounts, emails and dates; internal-only files are never used; old proposals give tone and structure only; nothing is applied until the salesperson accepts it; manual entry stays complete | Guided flow + fill from uploads, as Checkpoint 3.3b | User, 2026-12-31 |
 
 ## Content the owner needs to supply
 
