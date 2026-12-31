@@ -3,6 +3,8 @@
  * Alerts never carry prices; they link back to the app for details.
  */
 
+import { appUrl } from "@/lib/app-url";
+
 export type AlertForEmail = {
   kind: string;
   title: string;
@@ -14,8 +16,8 @@ export type AlertForEmail = {
 const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
 
 export function alertEmail(a: AlertForEmail, opts: { baseUrl: string; testMode: boolean; recipientName: string }) {
-  const base = opts.baseUrl.replace(/\/+$/, "");
-  const link = a.proposal_id ? `${base}/proposals/${a.proposal_id}` : `${base}/alerts`;
+  const alerts = appUrl(opts.baseUrl, "/alerts");
+  const link = a.proposal_id ? appUrl(opts.baseUrl, `/proposals/${a.proposal_id}`) : alerts;
   const subject = `${opts.testMode ? "[TEST] " : ""}[Alert] ${oneLine(a.title)}`.slice(0, 250);
   const first = oneLine(opts.recipientName).split(" ")[0] || "there";
   const text = [
@@ -23,7 +25,7 @@ export function alertEmail(a: AlertForEmail, opts: { baseUrl: string; testMode: 
     oneLine(a.title),
     a.body.trim(),
     `Open it in the app: ${link}`,
-    `All your alerts: ${base}/alerts`,
+    `All your alerts: ${alerts}`,
     "You get these because you own the proposal, approve proposals, or are an admin.",
   ]
     .filter(Boolean)

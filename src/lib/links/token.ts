@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { appUrl } from "@/lib/app-url";
 
 /**
  * Private proposal links. The token is 32 random bytes (base64url, 43 characters).
@@ -18,7 +19,7 @@ export function hashLinkToken(token: string): string | null {
 }
 
 export function linkUrl(baseUrl: string, token: string): string {
-  return `${baseUrl.replace(/\/+$/, "")}/p/${token}`;
+  return appUrl(baseUrl, `/p/${token}`);
 }
 
 /**

@@ -23,6 +23,12 @@ describe("alert emails", () => {
     expect(m.text).toContain("Open it in the app: https://app.example/alerts");
     expect(m.text.startsWith("Hi there,")).toBe(true);
   });
+  it("uses only the origin of the base URL", () => {
+    const m = alertEmail(a, { baseUrl: "https://app.example/login", testMode: false, recipientName: "" });
+    expect(m.text).toContain("Open it in the app: https://app.example/proposals/11111111-1111-4111-8111-111111111111");
+    expect(m.text).toContain("All your alerts: https://app.example/alerts");
+    expect(m.text).not.toContain("/login");
+  });
   it("only lets allow-listed addresses through while test mode is on", () => {
     expect(allowedInTestMode({ enabled: true, allowlist: ["a@b.example"] }, " A@B.example ")).toBe(true);
     expect(allowedInTestMode({ enabled: true, allowlist: ["a@b.example"] }, "c@b.example")).toBe(false);

@@ -22,6 +22,11 @@ describe("private link tokens", () => {
     expect(linkUrl("https://app.example/", "abc")).toBe("https://app.example/p/abc");
   });
 
+  it("uses only the origin of the base URL, so a path in the setting can't break the link", () => {
+    expect(linkUrl("https://app.example/login", "abc")).toBe("https://app.example/p/abc");
+    expect(linkUrl("https://app.example/login/?next=/x", "abc")).toBe("https://app.example/p/abc");
+  });
+
   it("logs a short browser label, not the user-agent", () => {
     expect(browserLabel("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36")).toBe("Chrome 140");
     expect(browserLabel("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1")).toBe(
