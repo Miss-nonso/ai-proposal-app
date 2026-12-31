@@ -398,6 +398,27 @@ Not run live for 2.3 (covered by DB tests J1): a stuck send (needs the "fail aft
 and expiry of an approved-but-unsent proposal (would need faked dates). PRO-2026-0008 v4 is left in review, so it
 gets a reminder every 24 hours, which shows the repeat working.
 
+### Checkpoint 2.4 — Failure switch for email after hand-over, and the admin page
+
+Commit f29df8c on https://ai-proposal-app-iota.vercel.app, migration `0015_admin_and_failure_email.sql` applied
+2026-12-31. New failure-switch option "Email outcome lost after hand-over" (database name `email_unconfirmed`): the email really
+goes out, then the app deliberately does not record the outcome, as if the server died. The admin page gains AI cost
+by day, proposal and user against the daily limit; sends needing a person; failed alert emails with "Send again"; and
+errors with proposal links and "Mark resolved". Reminder wording fixed ("1 hour").
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| A1 | DB tests with 0015 | 2026-12-31 | shared DB (rolled back) | f29df8c | test users | — | All suites before applying, then `npm run db:test` after | All pass | First pre-test: the old 0014 check "a failed alert email went back to pending" **failed**, because my new trigger guard came out NULL instead of false when the retry flag was unset, which would have let anyone reset a failed alert email. Fixed with `coalesce`; one wrong check of my own corrected (asking again returns the same unconfirmed send, `already`). Retest: 0001–0015 all pass, exit 0 | psql output | Fail → fixed → Pass |
+| A2 | Local checks | 2026-12-31 | local | f29df8c | — | — | lint, typecheck, unit tests, build | Clean | lint and typecheck clean; 165/165 unit tests (3 new for the cost summary); build OK | terminal | Pass |
+| A3 | Admin page, AI cost | 2026-12-31 | deployed | f29df8c | admin | — | Opened /admin | Totals match the database; counted like the daily limit | Today $0.0000 of $3.0000; last 14 days $0.3533 over 20 runs; by day 2026-12-30 = $0.3533 / 20 (DB: 20 runs, 353294 micro-USD on that Lagos day); by proposal and by user listed | page + DB | Pass |
+| A4 | Unrecorded send, live | 2026-12-31 | deployed + sending mailbox | f29df8c | admin | PRO-2026-0008 v4 (f51ad78f…) | Approved v4 (01:28:53 UTC). Switch "Email outcome lost after hand-over" on for 5 min (01:29:11, logged; banner shown). Sent to hap…aku (allow-listed, test mode). Switch off (01:29:55, logged) | Email goes out; outcome not recorded; user told not to resend; reference given | Page: "The outcome of this send was not recorded… Do not send it again. Reference ERR-E89PFEHV". Delivery 8f61962f… stayed **sending**, no SMTP response stored; owner confirmed the email is in the Sent folder / inbox | page + DB + owner | Pass |
+| A5 | No resend while unconfirmed | 2026-12-31 | deployed | f29df8c | admin | PRO-2026-0008 v4 | Opened the send page again (switch off) | Refused, no Send button | "This version has already been sent (or a send is in progress or unconfirmed)." No Send button; still one delivery row | page + DB | Pass |
+| A6 | Stuck → not confirmed + alerts | 2026-12-31 | deployed | f29df8c | system | PRO-2026-0008 | Waited for the 5-minute job | After 10 min: not confirmed, logged, alerts and alert emails | 01:40:00 UTC: delivery and proposal **delivery_not_confirmed**, event `delivery.not_confirmed` reason "stuck"; alerts to the owner and the admin, both emails **sent** 01:40:03–04. Admin page listed the send under "Sends needing a person" with a link to the version. Arrival of the two alert emails not confirmed by the owner | DB + page | Pass |
+| A7 | Manager resolves; never resent | 2026-12-31 | deployed | f29df8c | admin (acting as manager) | PRO-2026-0008 v4 | On the version page: noted what was found, clicked "It was sent" | Delivery and proposal accepted; logged; still not sendable | 01:45:11: **accepted_by_provider**, resolved by the admin, event `delivery.resolved`; one delivery row; send page still refuses; admin page: "None. Every send has a recorded outcome." | DB + page | Pass |
+| A8 | Mark error resolved | 2026-12-31 | deployed | f29df8c | admin | PRO-2026-0008 | On /admin, ERR-E89PFEHV (linked to PRO-2026-0008 through its delivery ID) → Mark resolved | Resolved, shows who and when, logged | "Resolved 31 Dec 2026, 02:45 by chinonsodaniels2020"; event `admin.error_resolved` | page + DB | Pass |
+| A9 | Send again for a failed alert email | 2026-12-31 | shared DB (rolled back) | f29df8c | test admin / manager | — | DB test 0015 check 4 | Admin only, once, logged; nobody can reset one directly | Pass. Not run live: no alert email has failed on the deployed app | psql output | Pass (DB only) |
+| C5 | Clean-up | 2026-12-31 | deployed | f29df8c | admin | — | — | Switch off | Failure switch `{"targets": [], "expires_at": null}`; PRO-2026-0008 v4 now sent (no more daily reminders) | DB | Pass |
+
 ## Open issues
 
 | Issue | Status |
@@ -428,6 +449,8 @@ gets a reminder every 24 hours, which shows the repeat working.
 | Gmail may replace the app's Message-ID with its own | Not checked yet: compare the received message's headers with the delivery row. The subject and X-Delivery-Id header also identify the send in the Sent folder |
 | Owner's local `.env` had a second, blank `EMAIL_FROM` line (from the template) that overrode the real one | Fixed locally (blank line removed, backup kept outside the repo) |
 | Alerts appear in the app only | Fixed in Checkpoint 2.3: alerts are emailed (J7) |
-| Reminder wording says "1 hours" | Fix the plural in the next migration |
-| PRO-2026-0008 v4 is in review and gets a daily reminder | Intended as a live repeat check; withdraw it (salesperson) when no longer wanted |
+| Reminder wording says "1 hours" | Fixed in 0015 ("1 hour"); checked by the DB test, not yet seen in a live reminder |
+| PRO-2026-0008 v4 is in review and gets a daily reminder | Closed: v4 was approved and sent in the 2.4 test (A4–A7) |
 | ERR-U4YZ3QY5 (2026-12-29 23:43): sign-in rate-limit check failed with "fetch failed" (could not reach Supabase) | Looks like a one-off network drop; watch for repeats |
+| "Send again" for failed alert emails is tested only in the database | Run it live the first time an alert email fails |
+| The admin page reads up to 5,000 AI runs from the last 15 days | Plenty for this business; move the sums into the database if usage grows |
