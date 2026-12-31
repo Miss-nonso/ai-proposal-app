@@ -1,9 +1,13 @@
+import { io } from "next/cache";
 import { createUserClient } from "@/lib/supabase/server";
 import { FAILURE_TARGET_LABELS, failureSwitchState } from "@/lib/failure-switch";
 import { HideAfter } from "./failure-banner-timer";
 
 /** Red banner for every signed-in user while the admin failure switch is on. */
 export async function FailureBanner() {
+  // Request-time only: the switch's expiry is compared with the clock, which must
+  // never be captured in a prerendered shell.
+  await io();
   const supabase = await createUserClient();
   const { data, error } = await supabase.from("app_settings").select("key, value").in("key", ["failure_switch", "business_timezone"]);
   if (error || !data) return null; // never block the page over the banner

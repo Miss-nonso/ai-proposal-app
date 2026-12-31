@@ -94,6 +94,8 @@ async function ProposalWorkspace({ params, searchParams }: { params: Promise<{ i
 
       <ProposalSteps
         proposalId={proposal.id}
+        status={proposal.status}
+        stepInAddress={isStepKey(sp.step)}
         initialStep={initialStep}
         steps={steps}
         next={nextAction(stepContext)}

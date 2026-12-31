@@ -3,6 +3,8 @@
 import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { useStoredDraft } from "@/lib/client/stored-draft";
+import { RestoredNote } from "@/components/restored-note";
 import { inviteUser, resendInvite, sendResetLink, type AccountActionResult } from "./account-actions";
 
 const field = "mt-1 block w-full rounded-md border border-zinc-300 px-2.5 py-1.5 text-sm";
@@ -45,10 +47,13 @@ function Message({ msg }: { msg: Msg }) {
 }
 
 export function InviteForm() {
-  const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [jobTitle, setJobTitle] = useState("");
-  const [roles, setRoles] = useState<string[]>(["salesperson"]);
+  const blank = { email: "", fullName: "", jobTitle: "", roles: ["salesperson"] };
+  const { value: form, set: setForm, clear: clearForm, restored } = useStoredDraft<typeof blank>("invite", blank);
+  const { email, fullName, jobTitle, roles } = form;
+  const setEmail = (v: string) => setForm((f) => ({ ...f, email: v }));
+  const setFullName = (v: string) => setForm((f) => ({ ...f, fullName: v }));
+  const setJobTitle = (v: string) => setForm((f) => ({ ...f, jobTitle: v }));
+  const setRoles = (fn: (cur: string[]) => string[]) => setForm((f) => ({ ...f, roles: fn(f.roles) }));
   const { busy, msg, run } = useRun();
   const ask = useConfirm();
   const toggle = (r: string) => setRoles((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
@@ -65,16 +70,12 @@ export function InviteForm() {
         if (!ok) return;
         void run(
           () => inviteUser({ email, fullName, jobTitle, roles }),
-          () => {
-            setEmail("");
-            setFullName("");
-            setJobTitle("");
-            setRoles(["salesperson"]);
-          },
+          () => clearForm(blank),
         );
       }}
     >
       <h3 className="text-sm font-medium text-zinc-900">Invite someone</h3>
+      {restored ? <RestoredNote what="invite details" onDiscard={() => clearForm(blank)} /> : null}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block text-xs font-medium text-zinc-600">
           Work email

@@ -3,6 +3,8 @@
 import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { useStoredDraft } from "@/lib/client/stored-draft";
+import { RestoredNote } from "@/components/restored-note";
 import { OUTCOME_LABELS, OUTCOMES, outcomeProblem, reasonsFor, type Outcome } from "@/lib/proposals/outcome";
 import { reassignProposal, setFollowUp, setOutcome } from "../outcome-actions";
 
@@ -20,8 +22,8 @@ function useAction() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const inFlight = useRef(false);
-  async function run(fn: () => Promise<R>) {
-    if (inFlight.current) return;
+  async function run(fn: () => Promise<R>): Promise<R | null> {
+    if (inFlight.current) return null;
     inFlight.current = true;
     setBusy(true);
     setMsg(null);
@@ -29,8 +31,10 @@ function useAction() {
       const r = await fn();
       setMsg({ tone: r.ok ? "ok" : "error", text: r.reference ? `${r.message} (reference ${r.reference})` : r.message });
       if (r.ok || r.stale) startTransition(() => router.refresh());
+      return r;
     } catch {
       setMsg({ tone: "error", text: "Couldn’t reach the server. Reload the page to see whether anything changed." });
+      return null;
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -55,9 +59,16 @@ export function OutcomeForm({
   proposalId: string;
   current: { outcome: Outcome | null; reason: string | null; note: string };
 }) {
-  const [outcome, setOutcomeValue] = useState<Outcome | "">(current.outcome ?? "");
-  const [reason, setReason] = useState(current.reason ?? "");
-  const [note, setNote] = useState(current.note);
+  // Unsaved choices survive a refresh; cleared once saved.
+  const { value: form, set: setForm, clear: clearForm, restored } = useStoredDraft<{ outcome: Outcome | ""; reason: string; note: string }>(`outcome:${proposalId}`, {
+    outcome: current.outcome ?? "",
+    reason: current.reason ?? "",
+    note: current.note,
+  });
+  const { outcome, reason, note } = form;
+  const setOutcomeValue = (o: Outcome) => setForm((f) => ({ ...f, outcome: o }));
+  const setReason = (r: string) => setForm((f) => ({ ...f, reason: r }));
+  const setNote = (n: string) => setForm((f) => ({ ...f, note: n }));
   const { busy, msg, setMsg, run } = useAction();
   const ask = useConfirm();
   const reasons = reasonsFor(outcome);
@@ -83,7 +94,8 @@ export function OutcomeForm({
         ) {
           return;
         }
-        void run(() => setOutcome({ proposalId, outcome, reason: outcome === "won" ? "" : reason, note }));
+        const r = await run(() => setOutcome({ proposalId, outcome: outcome as Outcome, reason: outcome === "won" ? "" : reason, note }));
+        if (r?.ok) clearForm();
       }}
     >
       <fieldset>
@@ -131,6 +143,7 @@ export function OutcomeForm({
       <button type="submit" disabled={busy || !outcome} className={primary}>
         {busy ? "Saving…" : current.outcome ? "Save change" : "Save outcome"}
       </button>
+      {restored ? <RestoredNote onDiscard={() => clearForm({ outcome: current.outcome ?? "", reason: current.reason ?? "", note: current.note })} /> : null}
       <Message msg={msg} />
     </form>
   );
@@ -167,8 +180,10 @@ export function FollowUpForm({ proposalId, current, today, max }: { proposalId: 
 }
 
 export function ReassignForm({ proposalId, people }: { proposalId: string; people: Array<{ id: string; name: string }> }) {
-  const [to, setTo] = useState("");
-  const [note, setNote] = useState("");
+  const { value: form, set: setForm, clear: clearForm } = useStoredDraft(`reassign:${proposalId}`, { to: "", note: "" });
+  const { to, note } = form;
+  const setTo = (v: string) => setForm((f) => ({ ...f, to: v }));
+  const setNote = (v: string) => setForm((f) => ({ ...f, note: v }));
   const { busy, msg, run } = useAction();
   const ask = useConfirm();
   if (!people.length) return <p className="text-sm text-zinc-500">No other active salesperson to reassign to.</p>;
@@ -184,7 +199,8 @@ export function ReassignForm({ proposalId, people }: { proposalId: string; peopl
           confirmLabel: "Reassign",
         });
         if (!ok) return;
-        void run(() => reassignProposal({ proposalId, to, note }));
+        const r = await run(() => reassignProposal({ proposalId, to, note }));
+        if (r?.ok) clearForm();
       }}
     >
       <div className="grid gap-2 sm:grid-cols-2">

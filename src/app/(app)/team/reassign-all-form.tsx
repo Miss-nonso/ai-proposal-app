@@ -3,6 +3,7 @@
 import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { useStoredDraft } from "@/lib/client/stored-draft";
 import { reassignAll } from "../proposals/outcome-actions";
 
 const field = "w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm";
@@ -11,9 +12,11 @@ const labelCls = "block text-xs font-medium text-zinc-600";
 export function ReassignAllForm({ sources, targets }: { sources: Array<{ id: string; name: string }>; targets: Array<{ id: string; name: string }> }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [note, setNote] = useState("");
+  const { value: form, set: setForm, clear: clearForm } = useStoredDraft("reassign-all", { from: "", to: "", note: "" });
+  const { from, to, note } = form;
+  const setFrom = (v: string) => setForm((f) => ({ ...f, from: v }));
+  const setTo = (v: string) => setForm((f) => ({ ...f, to: v }));
+  const setNote = (v: string) => setForm((f) => ({ ...f, note: v }));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const inFlight = useRef(false);
@@ -38,7 +41,7 @@ export function ReassignAllForm({ sources, targets }: { sources: Array<{ id: str
       const r = await reassignAll({ from, to, note });
       setMsg({ tone: r.ok ? "ok" : "error", text: r.reference ? `${r.message} (reference ${r.reference})` : r.message });
       if (r.ok) {
-        setFrom("");
+        clearForm({ from: "", to, note });
         startTransition(() => router.refresh());
       }
     } catch {

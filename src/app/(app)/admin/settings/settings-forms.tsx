@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { fingerprint, useStoredDraft } from "@/lib/client/stored-draft";
+import { RestoredNote } from "@/components/restored-note";
 import { centsToInput, parseMoney, parsePercent, bpsToInput } from "@/lib/intake/parse";
 import { PAYMENT_TERM_OPTIONS } from "@/lib/intake/types";
 import type { AiSettingsValue, BusinessProfile, ProposalTerms, RateCard, SettingsSnapshot } from "@/lib/settings/schema";
@@ -26,13 +28,16 @@ function useSave() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SettingsResult | null>(null);
-  async function run(fn: () => Promise<SettingsResult>) {
+  async function run(fn: () => Promise<SettingsResult>, onOk?: () => void) {
     setBusy(true);
     setResult(null);
     try {
       const r = await fn();
       setResult(r);
-      if (r.ok) router.refresh();
+      if (r.ok) {
+        onOk?.();
+        router.refresh();
+      }
     } catch {
       setResult({ ok: false, message: "Couldn’t reach the server. Nothing was saved; try again." });
     } finally {
@@ -69,7 +74,7 @@ function Status({ result }: { result: SettingsResult | null }) {
 // ---------------------------------------------------------------- company and branding
 
 function CompanyForm({ profile, logoUrl }: { profile: BusinessProfile; logoUrl: string | null }) {
-  const [v, setV] = useState(profile);
+  const { value: v, set: setV, clear, restored } = useStoredDraft(`settings-profile:${fingerprint(profile)}`, profile);
   const { busy, result, run, err } = useSave();
   const set = (k: keyof BusinessProfile) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
   const { logo_path: _logo, ...value } = v;
@@ -81,9 +86,10 @@ function CompanyForm({ profile, logoUrl }: { profile: BusinessProfile; logoUrl: 
       description="Printed on the cover and every page. The reference prefix applies to new proposals only."
       footer={
         <>
-          <button type="button" className={primary} disabled={busy} onClick={() => run(() => saveSetting({ key: "business_profile", value }))}>
+          <button type="button" className={primary} disabled={busy} onClick={() => run(() => saveSetting({ key: "business_profile", value }), () => clear())}>
             Save company details
           </button>
+          {restored ? <RestoredNote onDiscard={() => clear(profile)} /> : null}
           <Status result={result} />
         </>
       }
@@ -192,7 +198,7 @@ function LogoForm({ logoUrl, hasLogo }: { logoUrl: string | null; hasLogo: boole
 // ---------------------------------------------------------------- terms
 
 function TermsForm({ terms }: { terms: ProposalTerms }) {
-  const [v, setV] = useState(terms);
+  const { value: v, set: setV, clear, restored } = useStoredDraft(`settings-terms:${fingerprint(terms)}`, terms);
   const { busy, result, run, err } = useSave();
   const setText = (k: "standard_terms" | "exclusions" | "client_responsibilities" | "contract_note") => (e: { target: { value: string } }) =>
     setV({ ...v, [k]: e.target.value });
@@ -204,9 +210,10 @@ function TermsForm({ terms }: { terms: ProposalTerms }) {
       description="Printed from here, never written by the AI. Enter the owner’s approved wording; it is stored in the database, not in the code."
       footer={
         <>
-          <button type="button" className={primary} disabled={busy} onClick={() => run(() => saveSetting({ key: "proposal_terms", value: v }))}>
+          <button type="button" className={primary} disabled={busy} onClick={() => run(() => saveSetting({ key: "proposal_terms", value: v }), () => clear())}>
             Save terms
           </button>
+          {restored ? <RestoredNote onDiscard={() => clear(terms)} /> : null}
           <Status result={result} />
         </>
       }
@@ -263,8 +270,11 @@ function TermsForm({ terms }: { terms: ProposalTerms }) {
 // ---------------------------------------------------------------- rate card
 
 function RateCardForm({ rateCard }: { rateCard: RateCard }) {
-  const [rows, setRows] = useState(rateCard.items.map((i) => ({ service: i.service, unit: i.unit, price: centsToInput(i.min_unit_price_cents) })));
-  const [discount, setDiscount] = useState(bpsToInput(rateCard.max_discount_bps));
+  const saved = { rows: rateCard.items.map((i) => ({ service: i.service, unit: i.unit, price: centsToInput(i.min_unit_price_cents) })), discount: bpsToInput(rateCard.max_discount_bps) };
+  const { value: form, set: setForm, clear, restored } = useStoredDraft(`settings-ratecard:${fingerprint(rateCard)}`, saved);
+  const { rows, discount } = form;
+  const setRows = (next: typeof rows) => setForm((f) => ({ ...f, rows: next }));
+  const setDiscount = (next: string) => setForm((f) => ({ ...f, discount: next }));
   const { busy, result, run } = useSave();
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -278,7 +288,7 @@ function RateCardForm({ rateCard }: { rateCard: RateCard }) {
     }
     const d = parsePercent(discount);
     if (!d.ok || d.value === null) return setLocalError(d.ok ? "Enter the largest discount allowed without a warning." : d.error);
-    void run(() => saveSetting({ key: "rate_card", value: { items, max_discount_bps: d.value } }));
+    void run(() => saveSetting({ key: "rate_card", value: { items, max_discount_bps: d.value } }), () => clear());
   }
 
   return (
@@ -290,6 +300,7 @@ function RateCardForm({ rateCard }: { rateCard: RateCard }) {
           <button type="button" className={primary} disabled={busy} onClick={submit}>
             Save rate card
           </button>
+          {restored ? <RestoredNote onDiscard={() => clear(saved)} /> : null}
           {localError ? <p className="text-sm text-red-700">{localError}</p> : null}
           <Status result={result} />
         </>

@@ -536,6 +536,35 @@ bulk move; all four were moved back.
 | O12 | Move back | 2026-12-31 | deployed | 400f98c | admin | same four | Reassign each to the admin from its page | Original owners restored | All four back with the admin; the warning on PRO-2026-0006 gone; 10 `proposal.reassigned` events in total | DB | Pass |
 | C8 | Clean-up | 2026-12-31 | deployed | 400f98c | admin | — | — | Settings identical; owners as before | Placeholders cleared, diff identical; owners as before the run | DB diff | Pass |
 
+### Checkpoint 3.3b — Guided flow (part A) and keeping unsaved text
+
+Agreed with the owner on 2026-12-31 (DECISIONS row 38). Part A was tested on the local app before it was
+committed in 1da120b; the persistence work is tested locally and not yet committed. Local dev server signed in
+as the admin (salesperson + admin roles) against the shared database. Invented clients only. Times are UTC.
+Nothing here is verified on the deployed app yet, so none of it counts as done.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| G1 | Step rules | 2026-12-31 | unit tests | 1da120b | — | — | `npx vitest run` (`tests/unit/steps.test.ts`, 10 tests) | Opening step, track and next line right for every status; viewers never told to act as the owner | All pass (201 in total at the time) | test output | Pass |
+| G2 | Opening step per status | 2026-12-31 | local | 1da120b (pre-commit) | admin | PRO-2026-0009 (empty draft), -0004 (needs information), -0006 (in review), -0007 (approved), -0008 (sent) | Opened each without `?step` | Files; Details; Review; Review; Outcome, with matching track and next line | As expected; track "Draft / Draft / In review / Approved / Sent" | page HTML | Pass |
+| G3 | Switching steps and the address | 2026-12-31 | local | 1da120b (pre-commit) | admin | PRO-2026-0004 | Clicked "Review and send"; reloaded | Only that step shown; `?step=review`; reload keeps it | As expected | page | Pass |
+| G4 | Details badge | 2026-12-31 | local | 1da120b (pre-commit) | admin | PRO-2026-0004, -0009 | Opened the page; looked at the step bar | Count of things to fix on Details | **Fail first:** no badge, because the form reported its counts before the bar listened. Fixed (latest counts kept for the bar). Then "Ready" showed on a proposal the AI check had marked as missing information; changed to no badge when nothing is flagged. Retest: PRO-2026-0009 shows "15 to fix" | page | Pass after fix |
+| G5 | Form never unmounts | 2026-12-31 | local | 1da120b (pre-commit) | admin | PRO-2026-0004 | Marked the needs textarea, went through every step and back | Same element, marker kept | Same element | JS check | Pass |
+| G6 | Jump to an item on another step | 2026-12-31 | local | 1da120b (pre-commit) | admin | PRO-2026-0004 | Asked to show `attachments` while on Review | Switches to Files | `?step=files`, Files shown | JS check | Pass |
+| G7 | Preview only while Draft is shown | 2026-12-31 | local | 1da120b (pre-commit) | admin | PRO-2026-0004 | Went through steps quickly; then stayed on Draft | No PDF built while hidden; built once shown | 0 frames, then `/api/proposals/…/preview` | JS check | Pass |
+| G8 | Version badge wording | 2026-12-31 | local | 1da120b (pre-commit) | admin | PRO-2026-0008 | Opened a sent proposal | "v9 sent" | **Fail first:** "v9 approved". Fixed; retest showed "v9 sent" | page | Pass after fix |
+| G9 | Phone width | 2026-12-31 | local | 1da120b (pre-commit) | admin | PRO-2026-0008 | 375 px viewport, Details step | No sideways page scroll; step bar scrolls and stays on top | As expected | screenshot | Pass |
+| G10 | Autosave while on another step | 2026-12-31 | local | uncommitted (on 1da120b) | admin | PRO-2026-0009 | Typed an invented company name, clicked Draft at once, waited 5 s; then cleared the field | Saved while Draft is shown | Revision 1 → 2 with the name (06:39:21); cleared → revision 3, name empty | DB | Pass |
+| G11 | Remembered step | 2026-12-31 | local | uncommitted | admin | PRO-2026-0004 | Chose Outcome; went to the register; opened the proposal without `?step` | Outcome reopens (status unchanged) | Outcome shown | JS check | Pass |
+| G12 | Unsaved pasted text survives a reload | 2026-12-31 | local | uncommitted | admin | PRO-2026-0009 | Typed a title and invented notes in "Paste text" (not added); reloaded; pressed Discard | Box reopens with the text and a "restored, not saved yet" note; Discard clears it and the stored copy | As expected; nothing sent to the server | JS check | Pass |
+| G13 | Unsaved text helper | 2026-12-31 | unit tests | uncommitted | — | — | `tests/unit/stored-draft.test.ts` (7 tests) | Keeps, expires after 7 days, ignores broken entries, sweep, sign-out wipe, blocked storage, fingerprint | All pass (208 in total) | test output | Pass |
+| G14 | `Date.now()` warning gone | 2026-12-31 | local | uncommitted | admin | PRO-2026-0004 | Fresh load after adding `io()` to the failure banner | No Next.js issue badge | No badge | dev overlay | Pass |
+| G15 | Checks | 2026-12-31 | local | uncommitted | — | — | `npx vitest run`, `npx tsc --noEmit`, `npm run lint`, `npm run build` | All clean | 208/208, clean, clean, build OK | output | Pass |
+| G16 | Section editor survives a reload | 2026-12-31 | local | uncommitted | admin | PRO-2026-0003 | Opened the Draft step to edit a section | Edit available | Not run: the only editable proposal with a draft belongs to another account, so it's read-only here. To do on the deployed app | — | Not run |
+
+Still to do on the deployed app after the persistence work is pushed: G2–G3, G10–G12 and G16 again; viewing the
+steps as a salesperson and as a manager (needs those accounts signed in).
+
 ## Open issues
 
 | Issue | Status |
@@ -580,3 +609,7 @@ bulk move; all four were moved back.
 | The 09:00 follow-up reminder has not fired live yet | Covered by the DB test (O1); see it live the first time a real follow-up date arrives |
 | A readdressed version's From name is the person who readdressed it | Rare (needs a bounce plus a reassignment); its body still carries the original signature |
 | Reassigning to yourself said "The new owner was alerted" (O10) | Fixed in code; verify on the next deploy |
+| Part A of 3.3b and the persistence work are tested locally only | Verify on the deployed app (G-rows above), including as salesperson and manager |
+| Unsent form text is kept in the browser's localStorage for up to 7 days | Accepted per-browser convenience: cleared when the form is submitted or Discard is pressed, and on sign-out; an expired session doesn't clear it, so edits survive signing in again. Settings drafts are tied to the saved values, so they're ignored if someone else saves first |
+| The optional "what should change?" instruction for regenerating a section isn't kept across a reload | Short and optional; add if staff ask |
+| `Date.now()` dev warning from the failure banner | Fixed (`io()` before the clock read); not yet deployed |

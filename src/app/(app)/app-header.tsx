@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SignOutForm } from "@/components/sign-out-form";
 import { hasRole, requireUserWithClient } from "@/lib/auth";
 
 export async function AppHeader() {
@@ -44,14 +45,14 @@ export async function AppHeader() {
             {user.fullName}
             <span className="ml-2 text-xs text-zinc-400">{user.roles.join(" · ")}</span>
           </span>
-          <form action="/auth/signout" method="post">
+          <SignOutForm>
             <button
               type="submit"
               className="rounded-md border border-zinc-300 px-2.5 py-1.5 text-zinc-700 hover:bg-zinc-50"
             >
               Sign out
             </button>
-          </form>
+          </SignOutForm>
         </div>
       </div>
     </header>

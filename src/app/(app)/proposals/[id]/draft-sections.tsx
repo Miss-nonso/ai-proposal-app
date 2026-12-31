@@ -6,6 +6,7 @@ import { BASIS_LABELS, changedParts, type Basis } from "@/lib/draft/basis";
 import { blocksToText, textToBlocks } from "@/lib/draft/markup";
 import type { WorkspaceSection } from "@/lib/proposals/load-ai";
 import { chooseVersion, confirmSection, regenerateOneSection, saveSection } from "../section-actions";
+import { clearStoredDraft, readStoredDraft, useStoredDraft } from "@/lib/client/stored-draft";
 
 export type SectionEnv = {
   proposalId: string;
@@ -132,11 +133,25 @@ function useSectionAction(env: SectionEnv) {
 }
 
 /** Editor shared by existing and new sections. */
-function Editor({ initial, disabled, onSave, onCancel }: { initial: string; disabled: boolean; onSave: (text: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState(initial);
+function Editor({
+  initial,
+  storageKey,
+  disabled,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  /** Where unsaved text is kept in this browser (the caller clears it after saving or cancelling). */
+  storageKey: string;
+  disabled: boolean;
+  onSave: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const { value: text, set: setText, restored } = useStoredDraft(storageKey, initial);
   const parsed = textToBlocks(text);
   return (
     <div className="space-y-2">
+      {restored ? <p className="text-xs text-sky-800">Restored the unsaved text you were writing. Save it, or Cancel to discard it.</p> : null}
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -209,6 +224,11 @@ function RegeneratePanel({
 
 export function SectionCard({ section, env }: { section: WorkspaceSection; env: SectionEnv }) {
   const [mode, setMode] = useState<"view" | "edit" | "regenerate">("view");
+  // Unsaved edits are kept per section revision; a newer saved revision starts clean.
+  const draftKey = `section:${env.draftId}:${section.key}:${section.revision}`;
+  useEffect(() => {
+    if (env.canEdit && readStoredDraft<string>(draftKey) !== null) queueMicrotask(() => setMode("edit"));
+  }, [draftKey, env.canEdit]);
   const { busy, msg, act } = useSectionAction(env);
   const stale = changedParts(section, env.basis);
   const ids = {
@@ -320,15 +340,22 @@ export function SectionCard({ section, env }: { section: WorkspaceSection; env: 
       {mode === "edit" ? (
         <Editor
           initial={blocksToText(section.blocks)}
+          storageKey={draftKey}
           disabled={!!busy}
-          onCancel={() => setMode("view")}
+          onCancel={() => {
+            clearStoredDraft(draftKey);
+            setMode("view");
+          }}
           onSave={(text) =>
             act(
               "save",
               () => saveSection({ ...ids, text }),
               (r) => {
                 markPending(r, textToBlocks(text).blocks);
-                if (r.ok) setMode("view");
+                if (r.ok) {
+                  clearStoredDraft(draftKey);
+                  setMode("view");
+                }
               },
             )
           }
@@ -402,6 +429,14 @@ export function MissingSections({ present, env }: { present: SectionKey[]; env: 
     mode: "edit" | "regenerate";
   } | null>(null);
   const { busy, msg, act } = useSectionAction(env);
+  const newKey = (k: SectionKey) => `section:${env.draftId}:${k}:new`;
+  const missingList = missing.join(",");
+  // Reopen a new section someone was writing before a refresh.
+  useEffect(() => {
+    if (!env.canEdit) return;
+    const k = (missingList ? (missingList.split(",") as SectionKey[]) : []).find((m) => readStoredDraft<string>(`section:${env.draftId}:${m}:new`) !== null);
+    if (k) queueMicrotask(() => setOpen((o) => o ?? { key: k, mode: "edit" }));
+  }, [env.canEdit, env.draftId, missingList]);
   if (!missing.length || !env.canEdit) return null;
   return (
     <div className="space-y-2 rounded-lg border border-dashed border-zinc-300 p-4">
@@ -423,8 +458,12 @@ export function MissingSections({ present, env }: { present: SectionKey[]; env: 
         <Editor
           key={open.key}
           initial=""
+          storageKey={newKey(open.key)}
           disabled={!!busy}
-          onCancel={() => setOpen(null)}
+          onCancel={() => {
+            clearStoredDraft(newKey(open.key));
+            setOpen(null);
+          }}
           onSave={(text) =>
             act(
               "save",
@@ -436,7 +475,12 @@ export function MissingSections({ present, env }: { present: SectionKey[]; env: 
                   expectedRevision: 0,
                   text,
                 }),
-              (r) => r.ok && setOpen(null),
+              (r) => {
+                if (r.ok) {
+                  clearStoredDraft(newKey(open.key));
+                  setOpen(null);
+                }
+              },
             )
           }
         />

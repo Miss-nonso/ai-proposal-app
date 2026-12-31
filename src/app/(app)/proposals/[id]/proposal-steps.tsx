@@ -8,7 +8,8 @@ import {
   type IntakeIssuesDetail,
   type RevealDetail,
 } from "@/lib/proposals/intake-events";
-import type { NextAction, StepKey } from "@/lib/proposals/steps";
+import { isStepKey, type NextAction, type StepKey } from "@/lib/proposals/steps";
+import { readStoredDraft, writeStoredDraft } from "@/lib/client/stored-draft";
 
 /**
  * The proposal page as steps. Every panel stays mounted (hidden when its step
@@ -26,6 +27,8 @@ const MAIN: StepKey[] = ["files", "details", "draft", "review"];
 
 export function ProposalSteps({
   proposalId,
+  status,
+  stepInAddress,
   initialStep,
   steps,
   panels,
@@ -33,6 +36,10 @@ export function ProposalSteps({
   track,
 }: {
   proposalId: string;
+  /** Current proposal status: a remembered step is only reused while it hasn't changed. */
+  status: string;
+  /** True when the address named the step (?step=), which always wins. */
+  stepInAddress: boolean;
   initialStep: StepKey;
   steps: StepDef[];
   panels: Record<StepKey, ReactNode>;
@@ -43,8 +50,10 @@ export function ProposalSteps({
   const [active, setActive] = useState<StepKey>(initialStep);
   const [issues, setIssues] = useState<IntakeIssuesDetail | null>(null);
 
+  const rememberKey = `step:${proposalId}`;
   const go = useCallback((key: StepKey, opts?: { keepScroll?: boolean }) => {
     setActive(key);
+    writeStoredDraft(rememberKey, { step: key, status });
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("step", key);
@@ -55,7 +64,17 @@ export function ProposalSteps({
     if (!opts?.keepScroll) {
       requestAnimationFrame(() => document.getElementById("proposal-steps")?.scrollIntoView({ block: "nearest" }));
     }
-  }, []);
+  }, [rememberKey, status]);
+
+  // Coming back without ?step: reopen the step last used here, unless the status changed since.
+  useEffect(() => {
+    if (stepInAddress) return;
+    const kept = readStoredDraft<{ step: string; status: string }>(rememberKey);
+    if (kept && kept.status === status && isStepKey(kept.step) && kept.step !== initialStep) {
+      const step = kept.step;
+      queueMicrotask(() => go(step, { keepScroll: true }));
+    }
+  }, [stepInAddress, rememberKey, status, initialStep, go]);
 
   // Live issue counts from the intake form, for the badge on Details.
   useEffect(() => {

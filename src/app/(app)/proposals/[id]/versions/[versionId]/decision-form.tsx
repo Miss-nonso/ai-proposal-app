@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useStoredDraft } from "@/lib/client/stored-draft";
+import { RestoredNote } from "@/components/restored-note";
 import { decideVersion } from "../../../version-actions";
 
 const btn = "rounded-md border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-50 disabled:opacity-50";
@@ -22,7 +24,7 @@ export function DecisionForm({
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [ack, setAck] = useState(false);
-  const [comment, setComment] = useState("");
+  const { value: comment, set: setComment, clear: clearComment, restored } = useStoredDraft(`decision:${versionId}`, "");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [stale, setStale] = useState(false);
@@ -35,7 +37,10 @@ export function DecisionForm({
       setMsg({ tone: r.ok ? "ok" : "error", text: r.reference ? `${r.message} (reference ${r.reference})` : r.message });
       // A refused decision on an out-of-date screen stays visible until the manager reloads.
       if (r.stale) setStale(true);
-      else if (r.ok) startTransition(() => router.refresh());
+      else if (r.ok) {
+        clearComment();
+        startTransition(() => router.refresh());
+      }
     } catch {
       setMsg({ tone: "error", text: "Couldn’t reach the server. Nothing was changed; try again." });
     } finally {
@@ -95,6 +100,7 @@ export function DecisionForm({
           placeholder="What needs to change (required)"
           className="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
         />
+        {restored ? <RestoredNote what="comment" onDiscard={() => clearComment("")} /> : null}
         <button type="button" className={`${btn} w-full sm:w-auto`} disabled={!!busy || comment.trim().length < 3} onClick={() => decide("changes_requested")}>
           {busy === "changes_requested" ? "Sending back…" : "Request changes"}
         </button>

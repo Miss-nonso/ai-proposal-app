@@ -3,6 +3,8 @@
 import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { fingerprint, useStoredDraft } from "@/lib/client/stored-draft";
+import { RestoredNote } from "@/components/restored-note";
 import { saveTestMode } from "./actions";
 
 /** Test mode switch and allow-list. Turning it off asks for confirmation and is logged. */
@@ -20,7 +22,8 @@ export function TestModeForm({
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [on, setOn] = useState(enabled);
-  const [list, setList] = useState(allowlist.join("\n"));
+  // Only the address list is kept across a refresh, never the on/off switch.
+  const { value: list, set: setList, clear: clearList, restored: listRestored } = useStoredDraft(`allowlist:${fingerprint(allowlist)}`, allowlist.join("\n"));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const ask = useConfirm();
@@ -32,7 +35,10 @@ export function TestModeForm({
     try {
       const r = await saveTestMode({ enabled: on, allowlist: list.split(/[\s,;]+/) });
       setMsg({ ok: r.ok, text: r.reference ? `${r.message} (reference ${r.reference})` : r.message });
-      if (r.ok) startTransition(() => router.refresh());
+      if (r.ok) {
+        clearList();
+        startTransition(() => router.refresh());
+      }
     } catch {
       setMsg({ ok: false, text: "Couldn’t reach the server. Nothing was changed." });
     } finally {
@@ -71,6 +77,7 @@ export function TestModeForm({
           placeholder="you@example.com"
         />
       </label>
+      {listRestored ? <RestoredNote what="address list" onDiscard={() => clearList(allowlist.join("\n"))} /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"

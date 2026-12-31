@@ -2,7 +2,9 @@
 
 import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useStoredDraft } from "@/lib/client/stored-draft";
+import { RestoredNote } from "@/components/restored-note";
 import {
   ACCEPT_ATTRIBUTE,
   ACCEPTED_LABEL,
@@ -58,8 +60,12 @@ export function AttachmentsPanel({
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
   const [uploadPurpose, setUploadPurpose] = useState<"supporting" | "old_proposal">("supporting");
   const [pasteOpen, setPasteOpen] = useState(false);
-  const [pasteTitle, setPasteTitle] = useState("");
-  const [pasteText, setPasteText] = useState("");
+  const { value: pasteTitle, set: setPasteTitle, clear: clearPasteTitle, restored: titleRestored } = useStoredDraft(canEdit ? `paste-title:${proposalId}` : null, "");
+  const { value: pasteText, set: setPasteText, clear: clearPasteText, restored: textRestored } = useStoredDraft(canEdit ? `paste-text:${proposalId}` : null, "");
+  // Reopen the paste box if text was being pasted before a refresh.
+  useEffect(() => {
+    if (titleRestored || textRestored) queueMicrotask(() => setPasteOpen(true));
+  }, [titleRestored, textRestored]);
   const [, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -136,8 +142,8 @@ export function AttachmentsPanel({
         showError(res.message, res.reference);
         return;
       }
-      setPasteTitle("");
-      setPasteText("");
+      clearPasteTitle("");
+      clearPasteText("");
       setPasteOpen(false);
       refresh();
     } finally {
@@ -266,6 +272,15 @@ export function AttachmentsPanel({
                 <div className="space-y-2 rounded-lg border border-zinc-200 p-3">
                   <input value={pasteTitle} onChange={(e) => setPasteTitle(e.target.value)} placeholder="Short title, e.g. Client brief email" maxLength={120} className="block w-full rounded-md border border-zinc-300 px-3 py-2 text-sm" />
                   <textarea value={pasteText} onChange={(e) => setPasteText(e.target.value)} rows={6} maxLength={MAX_PASTED_CHARS} placeholder="Paste the text here" className="block w-full rounded-md border border-zinc-300 px-3 py-2 text-sm" />
+                  {titleRestored || textRestored ? (
+                    <RestoredNote
+                      what="pasted text"
+                      onDiscard={() => {
+                        clearPasteTitle("");
+                        clearPasteText("");
+                      }}
+                    />
+                  ) : null}
                   <div className="flex items-center justify-between text-xs text-zinc-500">
                     <span>{pasteText.length.toLocaleString("en-US")} / {MAX_PASTED_CHARS.toLocaleString("en-US")}</span>
                     <button type="button" onClick={onPaste} disabled={!!busy || !pasteText.trim() || !pasteTitle.trim()} className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">

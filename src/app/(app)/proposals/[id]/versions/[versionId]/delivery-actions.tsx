@@ -2,7 +2,8 @@
 
 import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useStoredDraft } from "@/lib/client/stored-draft";
 import { readdressVersion, recordBounce, resolveDelivery, revokeLink } from "../../../send-actions";
 
 const btn = "rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-50 disabled:opacity-50";
@@ -15,8 +16,8 @@ function useAction() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const inFlight = useRef(false);
-  async function run(fn: () => Promise<R>, after?: (r: R) => void) {
-    if (inFlight.current) return;
+  async function run(fn: () => Promise<R>, after?: (r: R) => void): Promise<R | null> {
+    if (inFlight.current) return null;
     inFlight.current = true;
     setBusy(true);
     setMsg(null);
@@ -25,8 +26,10 @@ function useAction() {
       setMsg({ tone: r.ok ? "ok" : "error", text: r.reference ? `${r.message} (reference ${r.reference})` : r.message });
       if (r.ok && after) after(r);
       else if (r.ok || r.stale) startTransition(() => router.refresh());
+      return r;
     } catch {
       setMsg({ tone: "error", text: "Couldn’t reach the server. Reload the page to see whether anything changed." });
+      return null;
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -47,7 +50,10 @@ function Message({ msg }: { msg: Msg }) {
 /** Mark an accepted email as bounced, from the bounce email in the sending mailbox. */
 export function BounceForm({ deliveryId }: { deliveryId: string }) {
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState("");
+  const { value: note, set: setNote, clear: clearNote, restored } = useStoredDraft(`bounce:${deliveryId}`, "");
+  useEffect(() => {
+    if (restored) queueMicrotask(() => setOpen(true));
+  }, [restored]);
   const { busy, msg, run } = useAction();
   const ask = useConfirm();
   if (!open) {
@@ -85,12 +91,21 @@ export function BounceForm({ deliveryId }: { deliveryId: string }) {
               danger: true,
             });
             if (!ok) return;
-            void run(() => recordBounce({ deliveryId, note }));
+            const r = await run(() => recordBounce({ deliveryId, note }));
+            if (r?.ok) clearNote();
           }}
         >
           {busy ? "Saving…" : "Mark as bounced"}
         </button>
-        <button type="button" className={btn} disabled={busy} onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          className={btn}
+          disabled={busy}
+          onClick={() => {
+            clearNote("");
+            setOpen(false);
+          }}
+        >
           Cancel
         </button>
       </div>
@@ -101,7 +116,7 @@ export function BounceForm({ deliveryId }: { deliveryId: string }) {
 
 /** A manager records what the Sent folder shows for an unconfirmed send. */
 export function ResolveForm({ deliveryId, subject }: { deliveryId: string; subject: string }) {
-  const [note, setNote] = useState("");
+  const { value: note, set: setNote, clear: clearNote } = useStoredDraft(`resolve:${deliveryId}`, "");
   const { busy, msg, run } = useAction();
   const ask = useConfirm();
   const go = async (wasSent: boolean) => {
@@ -116,7 +131,8 @@ export function ResolveForm({ deliveryId, subject }: { deliveryId: string; subje
           },
     );
     if (!ok) return;
-    void run(() => resolveDelivery({ deliveryId, wasSent, note }));
+    const r = await run(() => resolveDelivery({ deliveryId, wasSent, note }));
+    if (r?.ok) clearNote();
   };
   return (
     <div className="mt-2 space-y-2 rounded-md bg-amber-50 p-3">
@@ -149,7 +165,11 @@ export function ResolveForm({ deliveryId, subject }: { deliveryId: string; subje
 /** The owner enters a corrected address; a new version with the same PDF goes for approval. */
 export function ReaddressForm({ versionId, proposalId, bounced }: { versionId: string; proposalId: string; bounced: string }) {
   const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
+  // The address is kept across a refresh; the confirmation is always retyped.
+  const { value: email, set: setEmail, clear: clearEmail, restored } = useStoredDraft(`readdress:${versionId}`, "");
+  useEffect(() => {
+    if (restored) queueMicrotask(() => setOpen(true));
+  }, [restored]);
   const [confirm, setConfirm] = useState("");
   const { busy, msg, run, router } = useAction();
   if (!open) {
@@ -198,13 +218,24 @@ export function ReaddressForm({ versionId, proposalId, bounced }: { versionId: s
           onClick={() =>
             void run(
               () => readdressVersion({ versionId, email, confirm }),
-              (r) => router.push(`/proposals/${proposalId}/versions/${r.versionId}`),
+              (r) => {
+                clearEmail();
+                router.push(`/proposals/${proposalId}/versions/${r.versionId}`);
+              },
             )
           }
         >
           {busy ? "Creating…" : "Create version for approval"}
         </button>
-        <button type="button" className={btn} disabled={busy} onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          className={btn}
+          disabled={busy}
+          onClick={() => {
+            clearEmail("");
+            setOpen(false);
+          }}
+        >
           Cancel
         </button>
       </div>
