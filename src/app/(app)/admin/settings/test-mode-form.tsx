@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveTestMode } from "./actions";
@@ -22,9 +23,10 @@ export function TestModeForm({
   const [list, setList] = useState(allowlist.join("\n"));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const ask = useConfirm();
 
   async function save() {
-    if (enabled && !on && !window.confirm("Turn test mode off? Approved proposals can then be emailed to real clients.")) return;
+    if (enabled && !on && !(await ask({ title: "Turn test mode off?", body: "Approved proposals can then be emailed to real clients.", confirmLabel: "Turn test mode off", danger: true }))) return;
     setBusy(true);
     setMsg(null);
     try {

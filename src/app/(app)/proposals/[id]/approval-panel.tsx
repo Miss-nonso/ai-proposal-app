@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -85,6 +86,7 @@ export function ApprovalPanel({
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
+  const ask = useConfirm();
   const [msg, setMsg] = useState<Msg>(null);
   const [check, setCheck] = useState<SubmitCheck | null>(null);
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
@@ -189,13 +191,23 @@ export function ApprovalPanel({
                 className={btn}
                 disabled={!!busy}
                 onClick={async () => {
-                  const label =
+                  const ok = await ask(
                     open.state !== "approved"
-                      ? "Withdraw from review to edit it? The pending review is cancelled."
+                      ? { title: "Withdraw from review to edit it?", body: "The pending review is cancelled.", confirmLabel: "Withdraw" }
                       : sent
-                        ? "Reopen this sent proposal for a correction? The client keeps the version already sent; the next version must be approved and is sent as a correction."
-                        : "Reopen this approved proposal? The approval will no longer apply and it must be approved again.";
-                  if (!window.confirm(label)) return;
+                        ? {
+                            title: "Reopen this sent proposal for a correction?",
+                            body: "The client keeps the version already sent; its private link is revoked. The next version must be approved and is sent as a correction.",
+                            confirmLabel: "Reopen",
+                            danger: true,
+                          }
+                        : {
+                            title: "Reopen this approved proposal?",
+                            body: "The approval will no longer apply and it must be approved again.",
+                            confirmLabel: "Reopen",
+                          },
+                  );
+                  if (!ok) return;
                   setBusy("withdraw");
                   try {
                     const r = await withdrawVersion({ versionId: open.id });

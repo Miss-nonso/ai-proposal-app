@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { readdressVersion, recordBounce, resolveDelivery, revokeLink } from "../../../send-actions";
@@ -48,6 +49,7 @@ export function BounceForm({ deliveryId }: { deliveryId: string }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const { busy, msg, run } = useAction();
+  const ask = useConfirm();
   if (!open) {
     return (
       <div className="mt-2 space-y-1">
@@ -75,8 +77,14 @@ export function BounceForm({ deliveryId }: { deliveryId: string }) {
           type="button"
           className="rounded-md bg-red-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
           disabled={busy || note.trim().length < 3}
-          onClick={() => {
-            if (!window.confirm("Mark this email as bounced? The owner and admins will be alerted. This can’t be undone.")) return;
+          onClick={async () => {
+            const ok = await ask({
+              title: "Mark this email as bounced?",
+              body: "The owner and admins will be alerted. This can’t be undone.",
+              confirmLabel: "Mark as bounced",
+              danger: true,
+            });
+            if (!ok) return;
             void run(() => recordBounce({ deliveryId, note }));
           }}
         >
@@ -95,11 +103,19 @@ export function BounceForm({ deliveryId }: { deliveryId: string }) {
 export function ResolveForm({ deliveryId, subject }: { deliveryId: string; subject: string }) {
   const [note, setNote] = useState("");
   const { busy, msg, run } = useAction();
-  const go = (wasSent: boolean) => {
-    const q = wasSent
-      ? "Mark as sent? Only do this if the email is in the sending mailbox’s Sent folder."
-      : "Mark as not sent? Only do this if the email is NOT in the Sent folder. It can then be sent again, so a mistake here means the client gets it twice.";
-    if (!window.confirm(q)) return;
+  const ask = useConfirm();
+  const go = async (wasSent: boolean) => {
+    const ok = await ask(
+      wasSent
+        ? { title: "Mark as sent?", body: "Only do this if the email is in the sending mailbox’s Sent folder.", confirmLabel: "Mark as sent" }
+        : {
+            title: "Mark as not sent?",
+            body: "Only do this if the email is NOT in the Sent folder. It can then be sent again, so a mistake here means the client gets it twice.",
+            confirmLabel: "Mark as not sent",
+            danger: true,
+          },
+    );
+    if (!ok) return;
     void run(() => resolveDelivery({ deliveryId, wasSent, note }));
   };
   return (
@@ -200,14 +216,21 @@ export function ReaddressForm({ versionId, proposalId, bounced }: { versionId: s
 /** Owner or manager: stop a private link working (logged; can't be undone). */
 export function RevokeLinkButton({ linkId }: { linkId: string }) {
   const { busy, msg, run } = useAction();
+  const ask = useConfirm();
   return (
     <div className="space-y-1">
       <button
         type="button"
         className={btn}
         disabled={busy}
-        onClick={() => {
-          if (!window.confirm("Revoke this link? The client will see “no longer available”. This can’t be undone; a new link needs a new version.")) return;
+        onClick={async () => {
+          const ok = await ask({
+            title: "Revoke this link?",
+            body: "The client will see “no longer available”. This can’t be undone; a new link needs a new version.",
+            confirmLabel: "Revoke link",
+            danger: true,
+          });
+          if (!ok) return;
           void run(() => revokeLink({ linkId }));
         }}
       >

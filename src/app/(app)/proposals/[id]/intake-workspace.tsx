@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { INTAKE_BASIS_EVENT, INTAKE_STATE_EVENT } from "@/lib/proposals/intake-events";
 import { computeBasis } from "@/lib/draft/basis";
@@ -200,6 +201,7 @@ export function IntakeWorkspace(props: {
   const [tick, setTick] = useState(0);
   const [restoreOffer, setRestoreOffer] = useState<Backup | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
+  const ask = useConfirm();
 
   const fingerprint = useMemo(() => formFingerprint(form), [form]);
   const derived = useMemo(() => deriveForm(form), [form]);
@@ -675,7 +677,7 @@ export function IntakeWorkspace(props: {
               type="button"
               className="rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50"
               onClick={async () => {
-                if (!window.confirm("Archive this proposal? It will no longer be editable.")) return;
+                if (!(await ask({ title: "Archive this proposal?", body: "It will no longer be editable and leaves the active list.", confirmLabel: "Archive", danger: true }))) return;
                 clearBackup(proposalId);
                 const res = await archiveProposal(proposalId);
                 if (res && !res.ok) setArchiveError(`${res.message ?? "Couldn’t archive."}${res.reference ? ` (${res.reference})` : ""}`);

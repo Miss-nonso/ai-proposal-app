@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { inviteUser, resendInvite, sendResetLink, type AccountActionResult } from "./account-actions";
@@ -49,13 +50,19 @@ export function InviteForm() {
   const [jobTitle, setJobTitle] = useState("");
   const [roles, setRoles] = useState<string[]>(["salesperson"]);
   const { busy, msg, run } = useRun();
+  const ask = useConfirm();
   const toggle = (r: string) => setRoles((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
   return (
     <form
       className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (!window.confirm(`Invite ${email.trim()}? They’ll get an email with a temporary password that works for 3 days.`)) return;
+        const ok = await ask({
+          title: `Invite ${email.trim()}?`,
+          body: "They’ll get an email with a temporary password that works for 3 days, and must choose their own password when they first sign in.",
+          confirmLabel: "Send invite",
+        });
+        if (!ok) return;
         void run(
           () => inviteUser({ email, fullName, jobTitle, roles }),
           () => {
@@ -109,6 +116,7 @@ export function InviteForm() {
 
 export function AccountButtons({ userId, email, pending, active }: { userId: string; email: string; pending: boolean; active: boolean }) {
   const { busy, msg, run } = useRun();
+  const ask = useConfirm();
   if (!active) return null;
   return (
     <div className="space-y-1">
@@ -118,8 +126,9 @@ export function AccountButtons({ userId, email, pending, active }: { userId: str
             type="button"
             className={btn}
             disabled={busy}
-            onClick={() => {
-              if (!window.confirm(`Send ${email} a new temporary password? The old one stops working.`)) return;
+            onClick={async () => {
+              const ok = await ask({ title: `Send ${email} a new temporary password?`, body: "The one sent earlier stops working straight away.", confirmLabel: "Resend invite" });
+              if (!ok) return;
               void run(() => resendInvite({ userId }));
             }}
           >
@@ -130,8 +139,9 @@ export function AccountButtons({ userId, email, pending, active }: { userId: str
           type="button"
           className={btn}
           disabled={busy}
-          onClick={() => {
-            if (!window.confirm(`Email ${email} a password reset link (works once, for 30 minutes)?`)) return;
+          onClick={async () => {
+            const ok = await ask({ title: `Email ${email} a password reset link?`, body: "The link works once, for 30 minutes. Their current password keeps working until they use it.", confirmLabel: "Send reset link" });
+            if (!ok) return;
             void run(() => sendResetLink({ userId }));
           }}
         >

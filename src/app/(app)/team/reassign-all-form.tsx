@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { reassignAll } from "../proposals/outcome-actions";
@@ -16,6 +17,7 @@ export function ReassignAllForm({ sources, targets }: { sources: Array<{ id: str
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const inFlight = useRef(false);
+  const ask = useConfirm();
 
   if (!sources.length) return <p className="text-sm text-zinc-500">Nobody owns any proposals yet.</p>;
 
@@ -23,7 +25,12 @@ export function ReassignAllForm({ sources, targets }: { sources: Array<{ id: str
     if (inFlight.current) return;
     const fromName = sources.find((s) => s.id === from)?.name.replace(/ · \d+$/, "") ?? "this person";
     const toName = targets.find((t) => t.id === to)?.name ?? "the new owner";
-    if (!window.confirm(`Move every proposal owned by ${fromName} to ${toName}? This is logged and can only be undone by reassigning again.`)) return;
+    const ok = await ask({
+      title: `Move every proposal owned by ${fromName} to ${toName}?`,
+      body: "This is logged and can only be undone by reassigning again. Sends in progress are skipped.",
+      confirmLabel: "Reassign all",
+    });
+    if (!ok) return;
     inFlight.current = true;
     setBusy(true);
     setMsg(null);

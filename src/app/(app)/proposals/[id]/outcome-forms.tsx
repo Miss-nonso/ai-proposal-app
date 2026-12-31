@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { OUTCOME_LABELS, OUTCOMES, outcomeProblem, reasonsFor, type Outcome } from "@/lib/proposals/outcome";
@@ -58,19 +59,28 @@ export function OutcomeForm({
   const [reason, setReason] = useState(current.reason ?? "");
   const [note, setNote] = useState(current.note);
   const { busy, msg, setMsg, run } = useAction();
+  const ask = useConfirm();
   const reasons = reasonsFor(outcome);
 
   return (
     <form
       className="space-y-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const problem = outcomeProblem({ outcome, reason, note });
         if (problem) {
           setMsg({ tone: "error", text: problem });
           return;
         }
-        if (current.outcome && current.outcome !== outcome && !window.confirm(`Change the outcome from ${OUTCOME_LABELS[current.outcome]} to ${OUTCOME_LABELS[outcome as Outcome]}? The change is logged.`)) {
+        if (
+          current.outcome &&
+          current.outcome !== outcome &&
+          !(await ask({
+            title: `Change the outcome from ${OUTCOME_LABELS[current.outcome]} to ${OUTCOME_LABELS[outcome as Outcome]}?`,
+            body: "The change is logged with the previous outcome.",
+            confirmLabel: "Change outcome",
+          }))
+        ) {
           return;
         }
         void run(() => setOutcome({ proposalId, outcome, reason: outcome === "won" ? "" : reason, note }));
@@ -160,14 +170,20 @@ export function ReassignForm({ proposalId, people }: { proposalId: string; peopl
   const [to, setTo] = useState("");
   const [note, setNote] = useState("");
   const { busy, msg, run } = useAction();
+  const ask = useConfirm();
   if (!people.length) return <p className="text-sm text-zinc-500">No other active salesperson to reassign to.</p>;
   return (
     <form
       className="space-y-2"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const name = people.find((p) => p.id === to)?.name ?? "them";
-        if (!window.confirm(`Reassign this proposal to ${name}? They become the owner; frozen versions don’t change. This is logged.`)) return;
+        const ok = await ask({
+          title: `Reassign this proposal to ${name}?`,
+          body: "They become the owner and are alerted. Frozen versions don’t change. This is logged.",
+          confirmLabel: "Reassign",
+        });
+        if (!ok) return;
         void run(() => reassignProposal({ proposalId, to, note }));
       }}
     >

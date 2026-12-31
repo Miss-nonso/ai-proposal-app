@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import {
@@ -53,6 +54,7 @@ export function AttachmentsPanel({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+  const ask = useConfirm();
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
   const [uploadPurpose, setUploadPurpose] = useState<"supporting" | "old_proposal">("supporting");
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -160,7 +162,7 @@ export function AttachmentsPanel({
   }
 
   async function onDelete(a: AttachmentView) {
-    if (!window.confirm(`Remove ${a.file_name}?`)) return;
+    if (!(await ask({ title: `Remove ${a.file_name}?`, body: "It is removed from this proposal’s files.", confirmLabel: "Remove", danger: true }))) return;
     setMessage(null);
     setBusy("Removing…");
     try {

@@ -1,12 +1,14 @@
 "use client";
 
+import { useConfirm, type ConfirmOptions } from "@/components/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { resolveError, retryAlertEmail, type RowActionResult } from "./actions";
 
 const btn = "rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-50 disabled:opacity-50";
 
-function RowButton({ label, busyLabel, confirm, run }: { label: string; busyLabel: string; confirm: string; run: () => Promise<RowActionResult> }) {
+function RowButton({ label, busyLabel, confirm, run }: { label: string; busyLabel: string; confirm: ConfirmOptions; run: () => Promise<RowActionResult> }) {
+  const ask = useConfirm();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState(false);
@@ -19,7 +21,7 @@ function RowButton({ label, busyLabel, confirm, run }: { label: string; busyLabe
         className={btn}
         disabled={busy}
         onClick={async () => {
-          if (inFlight.current || !window.confirm(confirm)) return;
+          if (inFlight.current || !(await ask(confirm))) return;
           inFlight.current = true;
           setBusy(true);
           setMsg(null);
@@ -51,7 +53,7 @@ export function ResolveErrorButton({ reference }: { reference: string }) {
     <RowButton
       label="Mark resolved"
       busyLabel="Saving…"
-      confirm={`Mark ${reference} as resolved? Do this once the cause has been dealt with. It is logged.`}
+      confirm={{ title: `Mark ${reference} as resolved?`, body: "Do this once the cause has been dealt with. It is logged.", confirmLabel: "Mark resolved" }}
       run={() => resolveError(reference)}
     />
   );
@@ -62,11 +64,13 @@ export function RetryAlertEmailButton({ alertId, unclear }: { alertId: string; u
     <RowButton
       label="Send again"
       busyLabel="Sending…"
-      confirm={
-        unclear
-          ? "This alert email had no recorded outcome, so it may already have arrived. Send it again anyway? (Internal alert to a staff member, never to a client.)"
-          : "Send this alert email again? It is an internal alert to a staff member, never to a client."
-      }
+      confirm={{
+        title: "Send this alert email again?",
+        body: unclear
+          ? "It had no recorded outcome, so it may already have arrived. It is an internal alert to a staff member, never to a client."
+          : "It is an internal alert to a staff member, never to a client.",
+        confirmLabel: "Send again",
+      }}
       run={() => retryAlertEmail(alertId)}
     />
   );
