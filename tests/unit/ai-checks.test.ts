@@ -111,6 +111,33 @@ describe("draft checks", () => {
   });
 });
 
+describe("source labels in the prose", () => {
+  const withCase = [...sources, { id: "C1", label: "Case study: Florist tracking", text: "An invented florist got order tracking." }];
+  const c = { ...ctx, sources: withCase };
+  const one = (text: string) => finalizeDraft(draft(text), c).sections[0];
+
+  it("removes bracketed labels of this proposal's sources and says so", () => {
+    const s = one("We have done similar work, such as the florist project (C1). Orders run high [F1, C1].");
+    expect(s.blocks).toEqual([{ type: "paragraph", text: "We have done similar work, such as the florist project. Orders run high." }]);
+    expect(s.flags.map((f) => `${f.kind}:${f.text}`)).toContain("markup:source labels");
+    expect(one("Lumen Bakery Co needs ordering (source: intake.client_needs).").blocks[0]).toEqual({
+      type: "paragraph",
+      text: "Lumen Bakery Co needs ordering.",
+    });
+  });
+
+  it("leaves brackets that are not all labels of this proposal", () => {
+    expect(one("Lumen Bakery Co needs ordering (C2).").blocks[0]).toMatchObject({ text: "Lumen Bakery Co needs ordering (C2)." });
+    expect(one("Lumen Bakery Co needs ordering (and C1).").blocks[0]).toMatchObject({ text: "Lumen Bakery Co needs ordering (and C1)." });
+  });
+
+  it("flags a bare label of a source, but not unrelated codes", () => {
+    const f = one("As C1 shows, Lumen Bakery Co needs ordering.").flags;
+    expect(f.map((x) => [x.severity, x.kind, x.text])).toContainEqual(["review", "source_label", "C1"]);
+    expect(one("Lumen Bakery Co needs ordering, unlike C7.").flags.map((x) => x.kind)).not.toContain("source_label");
+  });
+});
+
 describe("helpers", () => {
   it("finds multi-word names, ignoring sentence-initial ordinary words", () => {
     expect(properNounPhrases("Customers order daily. We met Ada Obi in Lagos, then Abuja.")).toEqual(["Ada Obi", "Lagos", "Abuja"]);

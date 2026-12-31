@@ -210,7 +210,43 @@ export function checkSectionText(text: string, ctx: CheckContext, corpusNorm: st
       add({ severity: "review", kind: "name", text: phrase, message: "Name or term not found in the intake or files." });
     }
   }
+  for (const f of sourceLabelFlags(text, ctx.sources)) add(f);
   return flags;
+}
+
+// ---------------------------------------------------------------- source labels
+
+/** Source ids Claude cites in claims (C1, F2, intake.goals, pricing, timeline). They must never reach the client text. */
+const SOURCE_ID = String.raw`(?:intake\.[a-z_]+|pricing|timeline|[CF]\d{1,2})`;
+const LABEL_GROUP_RE = new RegExp(
+  String.raw`\s*[(\[]\s*(?:(?:sources?|see|ref)\s*:?\s*)?(${SOURCE_ID}(?:\s*(?:,|;|and|&)\s*${SOURCE_ID})*)\s*[)\]]`,
+  "gi",
+);
+const BARE_LABEL_RE = /(?<![\p{L}\p{N}.])(intake\.[a-z_]+|[CF]\d{1,2})(?![\p{L}\p{N}])/giu;
+
+function knownIds(sources: SourceText[]): Set<string> {
+  return new Set(sources.map((s) => s.id.toLowerCase()));
+}
+
+/** Removes bracketed citation labels such as "(C1)" or "[F1, C2]" when every label in them is a source of this proposal. */
+export function stripSourceLabels(input: string, sources: SourceText[]): { text: string; changed: boolean } {
+  const ids = knownIds(sources);
+  const text = input.replace(LABEL_GROUP_RE, (whole, list: string) =>
+    list.split(/\s*(?:,|;|\band\b|&)\s*/i).every((id) => ids.has(id.trim().toLowerCase())) ? "" : whole,
+  );
+  return { text, changed: text !== input };
+}
+
+function sourceLabelFlags(text: string, sources: SourceText[]): Flag[] {
+  const ids = knownIds(sources);
+  const found = new Set<string>();
+  for (const m of text.matchAll(BARE_LABEL_RE)) if (ids.has(m[1].toLowerCase())) found.add(m[1]);
+  return [...found].map((label) => ({
+    severity: "review" as const,
+    kind: "source_label" as const,
+    text: label,
+    message: "Internal source label in the text. The client would see it; remove it.",
+  }));
 }
 
 function corpusSentences(corpusNorm: string): string[] {
@@ -277,22 +313,25 @@ export function finalizeDraft(
       continue;
     }
     let markupChanged = false;
+    let labelsRemoved = false;
+    const clean = (raw: string) => {
+      const r = sanitizeInline(raw);
+      markupChanged ||= r.changed;
+      const l = stripSourceLabels(r.text, ctx.sources);
+      labelsRemoved ||= l.changed;
+      return l.text.trim();
+    };
     const blocks: Block[] = [];
     for (const b of s.blocks.slice(0, MAX_BLOCKS)) {
       if (b.type === "bullets") {
         const items = b.items
-          .map((i) => sanitizeInline(i.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, "")))
-          .map((r) => {
-            markupChanged ||= r.changed;
-            return r.text.slice(0, MAX_TEXT);
-          })
+          .map((i) => clean(i.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, "")).slice(0, MAX_TEXT))
           .filter(Boolean)
           .slice(0, MAX_ITEMS);
         if (items.length) blocks.push({ type: "bullets", items });
       } else {
-        const r = sanitizeInline(b.text);
-        markupChanged ||= r.changed;
-        if (r.text) blocks.push({ type: "paragraph", text: r.text.slice(0, MAX_TEXT) });
+        const t = clean(b.text);
+        if (t) blocks.push({ type: "paragraph", text: t.slice(0, MAX_TEXT) });
       }
     }
     if (!blocks.length) continue;
@@ -300,6 +339,9 @@ export function finalizeDraft(
     const flags = checkSectionText(blockText(blocks), ctx, corpusNorm, corpusNumbers);
     if (markupChanged) {
       flags.push({ severity: "review", kind: "markup", text: "formatting", message: "Unsupported formatting was removed. Check the text still reads well." });
+    }
+    if (labelsRemoved) {
+      flags.push({ severity: "review", kind: "markup", text: "source labels", message: "Internal source labels such as (C1) were removed from the text. Check it still reads well." });
     }
 
     const sources: SourceRef[] = s.claims.slice(0, 20).map((c) => {

@@ -43,7 +43,7 @@ Rules that keep the proposal accurate:
 - Refer to the business writing the proposal as "we". Do not name it.
 - Where the salesperson accepted a gap, do not fill it: write around it, or say the detail will be confirmed with the client, and add a note for the salesperson.
 - Follow the salesperson's decisions on conflicts.
-- For each section, list the factual claims you made with their source id (the id attribute of the tag: intake.<field>, pricing, timeline, a case study id such as C1, or a file ref such as F1) and an exact quote copied from that source. Do not paraphrase quotes.
+- For each section, list the factual claims you made with their source id (the id attribute of the tag: intake.<field>, pricing, timeline, a case study id such as C1, or a file ref such as F1) and an exact quote copied from that source. Do not paraphrase quotes. Source ids belong only in the claims: never write them (C1, F1, intake.…) in the section text, which the client reads.
 - Formatting: plain paragraphs and bullet lists only; **bold** is the only markup allowed. No headings, links, tables or emoji.
 - Tone: clear, warm and professional English; short sentences; no filler or hype. Aim for a proposal a busy client reads in five minutes.`;
 

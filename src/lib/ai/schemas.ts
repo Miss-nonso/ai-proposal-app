@@ -107,6 +107,7 @@ export type FlagKind =
   | "other_client"
   | "old_proposal"
   | "unverified_source"
+  | "source_label"
   | "markup";
 
 export type Flag = { severity: "blocked" | "review"; kind: FlagKind; text: string; message: string };

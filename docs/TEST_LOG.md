@@ -655,6 +655,19 @@ cleared again — `business_profile`, `proposal_terms` and `self_approval` match
 To do on the deployed app after the push: the library and a choice as an admin, one draft citing a case study,
 a frozen PDF, both exports as a manager, and refusals as a salesperson (no Content link, export routes refused).
 
+Deployed app at 24f601d (3.4 + F17 + F19). The owner signed in, first as chinonsodaniels (salesperson only), then as
+chinonsodaniels2020 (salesperson + admin). Invented clients and TEST case studies only.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| K14 | Salesperson refused | 2026-12-31 | deployed | 24f601d | salesperson | — | Looked at the menu and register; opened `/admin/content`; called both export URLs | No Content link, no export links; library not shown; exports refused | Menu: Register, Alerts, Password only; no export links; `/admin/content` shows "Not found… or you don't have access"; register and events → 403 "Only a manager or admin can export…" | JS check | Pass |
+| K15 | F17 live | 2026-12-31 | deployed | 24f601d | salesperson (owner) | PRO-2026-0010 | Details step | Every counted suggestion visible | "9 field suggestions · 2 amounts", 11 boxes; start-condition suggestion shown with its reason and Dismiss | JS check | Pass |
+| K16 | F19 live | 2026-12-31 | deployed | 24f601d | salesperson (owner) | PRO-2026-0010 | Draft step | No dollar amounts for AI use | "Today: drafts 0/5 · checks 0/10 · section rewrites 0/20"; no $ in the AI panel | screenshot | Pass |
+| K17 | Library and history live | 2026-12-31 | deployed | 24f601d | admin | — | Added "TEST – Order tracking for a florist (deployed check)" (cleared); edited its summary | Added; history shows the change | "Case study added…"; history "Summary (sent to the AI) Before … After …" and "created", both by the admin at 10:18 | page text | Pass |
+| K18 | Choosing and the retired warning live | 2026-12-31 | deployed | 24f601d | admin (owner) | PRO-2026-0002 (test) | Ticked the florist case study; the retired physio one from the local test was still chosen; pressed Remove | Saved; retired one warned and removable | "2 of 3 chosen. Saved…" with "A chosen case study was retired… Remove it before submitting"; after Remove "1 of 3 chosen. Saved." and no warning | JS check | Pass |
+| K19 | Draft citing a case study live | 2026-12-31 | deployed | 24f601d | admin (owner) | PRO-2026-0002 (test) | Generate new draft | Mentions the case study by title or as similar work; cites C1 in the claims only | Run succeeded (claude-sonnet-5-5, 10 s); claim cites C1 with a verified quote. **Fail:** the approach text itself ends "…the order tracking project for a florist shown in this proposal (C1)." — the label would print in the client PDF. Fixed (uncommitted on 24f601d): code removes bracketed labels of this proposal's sources from Claude's text and leaves a review note; any bare label left (e.g. in an edited section) is flagged at submission; the prompt says ids belong only in claims. 3 unit tests; 248 pass, tsc and lint clean | DB + unit tests | Fail, fix to verify |
+| K20 | Exports live | 2026-12-31 | deployed | 24f601d | admin (manager rights) | — | Register (all, then `status=awaiting_approval`); events 7 days; events `days=3` | As K9–K10 | Register 200, `proposal-register-2026-12-31.csv`, BOM, 15 rows; filter → PRO-2026-0006 only; events 200, `event-log-7d-2026-12-31.csv`, 448 rows; `days=3` → 400; logged "Register exported as CSV (14 rows)", "(1 rows)", "Event log exported as CSV (448 rows)". No email addresses in the register | JS check | Pass |
+
 ## Open issues
 
 | Issue | Status |
@@ -707,7 +720,8 @@ a frozen PDF, both exports as a manager, and refusals as a salesperson (no Conte
 | Amounts from files are added with an empty description | By design: raw file text never goes into the client document; the gap rule asks the salesperson to write one |
 | A missing question can appear for an optional field (e.g. start condition) | A hint only, never blocks; hidden when the field isn't shown (F17) |
 | The cost target was measured on one invented intake, not five | Closed: five invented intakes on the deployed app, average $0.0094 (F18) |
-| Checkpoint 3.4 (content library, case studies, exports) is tested locally only | Push, then check on the deployed app, including the salesperson refusals |
+| Checkpoint 3.4 (content library, case studies, exports) is tested locally only | Verified on the deployed app at 24f601d (K14–K20) except the frozen PDF; the source-label fix (K19) needs a push, a regenerated section and a submission |
+| The event-log CSV contains email addresses (staff accounts in access changes and invites, recipients in delivery events) | Same summaries managers see in the app; manager/admin only and logged. Keep downloaded files private; "(1 rows)" wording could read "(1 row)" |
 | Slow, flaky network to Supabase and Anthropic during 3.4 testing (20–47 s requests, timeouts) | Local network; the app handled it (error references, failed run marked). Watch for it on the deployed app |
 | The auth-outage fix (K13) is unit-tested only | See it live the next time Supabase Auth is slow; until then a signed-in user might still be sent to sign in on an outage in an untested path |
 | Settings history starts at migration 0022 | Earlier changes show as "Unknown (before history started)" |
