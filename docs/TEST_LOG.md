@@ -374,6 +374,30 @@ Not yet run live for 2.2: the **unconfirmed-send test** (a send forced to fail a
 manager). The failure switch can only force a failure *before* hand-over, so this needs the forced
 "after hand-over" failure added in Checkpoint 2.4. Resolving is covered by the database tests (O1).
 
+### Checkpoint 2.3 — Scheduled jobs and alerts
+
+Commit 7813f3f on https://ai-proposal-app-iota.vercel.app, migration `0014_scheduled_jobs.sql` applied 2026-12-30.
+Vercel Hobby cron runs at most daily, so the checks run in the database every 5 minutes (`pg_cron`); when alert
+emails wait, the database calls the app (`pg_net`) with a shared secret kept in Supabase Vault and in Vercel,
+never in the repository. A daily Vercel cron (06:00 UTC) runs the same checks as a fallback. Placeholder company
+and terms were set for the run and cleared afterwards (diffed: identical); "first reminder after" was set to 1 hour
+for the run and back to 24.
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| J1 | Database rules for scheduled jobs | 2026-12-30 | local + shared DB (rolled back) | 7813f3f | — | — | `tests/db/0014_scheduled_jobs.test.sql` with every earlier DB test | Only the scheduler/server runs checks and alert emails; job every 5 min; send stuck 10+ min → not confirmed, logged, alerted once, never resent; approved-unsent past validity → expired, logged, alerted, can't be sent, owner can reopen; reminders after N hours, not again within the repeat window, never to the preparer, named approver, backup after D days; settings validated; alert emails claimed once, finished once, unclear → failed, not retried | First run: the migration marked old alerts "skipped" before replacing the alert guard (real ordering bug) → moved after it. Then two test-side issues (reading the job list as a user; the alert guard blocking the test's own backdating) → fixed in the test. Retest: 5/5 pass; all DB tests pass | db:test | Fail → fixed → Pass |
+| J2 | Code checks | 2026-12-30 | local | 7813f3f | — | — | `npm test`, lint, typecheck, build | Clean | 162/162 (new: alert email content and test-mode rule); lint, typecheck, build clean | CLI | Pass |
+| J3 | Migration, extensions, secret | 2026-12-30 | shared DB | 7813f3f | — | — | `npm run db:migrate`; secret generated into `.env` and Vault (not printed); owner set it in Vercel | pg_cron + pg_net on; job active; secret stored | pg_cron 1.6.4, pg_net 0.20.4; job `proposal-scheduled-checks` `*/5 * * * *` active; Vault holds `cron_secret` (64 chars) and `app_base_url`; the one waiting alert from 2.2 marked "not emailed" | psql | Pass |
+| J4 | Cron endpoints refuse outsiders | 2026-12-30 | deployed | 7813f3f | — | — | `POST /api/cron/alerts` with no secret and a wrong secret; `GET /api/cron/daily` with no secret; `GET /api/cron/alerts` | Refused | 401, 401, 401; 405 for GET on the alerts endpoint | curl | Pass |
+| J5 | Daily cron run | 2026-12-30 | deployed | 7813f3f | — | — | `GET /api/cron/daily` with the secret (as Vercel Cron does) | Checks run; emails configured | 200 `{"checks":{"expired":0,"reminders":0,"stuck_sends":0,…},"emails":{…"configured":true}}` (also proves Vercel's secret matches) | curl | Pass |
+| J6 | No reminder to the preparer | 2026-12-30 | deployed | 7813f3f | admin | PRO-2026-0006 v2 | Set "first reminder after" to 1 hour in Settings (logged `settings.changed`); ran the checks | PRO-2026-0006 (prepared by the only approver, self-approval off) gets no reminder | `reminders: 0`; no reminder alert | curl + DB | Pass |
+| J7 | Approval reminder, live | 2026-12-30 | deployed + owner's inbox | 7813f3f | salesperson → admin | PRO-2026-0008 v4 | Salesperson reopened v3 and resubmitted as v4 (no AI run) at 21:19:49 UTC; waited | At the first 5-minute run after 1 hour: reminder alert to the approver, logged, emailed once | 22:20:00 UTC: one alert to the admin (the only approver), event "Approval reminder for version 4 of PRO-2026-0008 sent to 1 person"; database called the app: HTTP 200 `{"claimed":1,"sent":1,"failed":0}`; email state **sent** 22:20:03; owner confirmed the email arrived; no repeat in later runs (up to 01:00 UTC, all job runs succeeded) | DB + pg_net log + owner | Pass |
+| C4 | Clean-up | 2026-12-31 | deployed | 7813f3f | admin | — | "First reminder after" back to 24; cleared placeholder company and terms | Identical to the pre-test copy | diff identical; reminders 24/24/2; test mode on (3 addresses); failure switch off | DB diff | Pass |
+
+Not run live for 2.3 (covered by DB tests J1): a stuck send (needs the "fail after hand-over" switch from 2.4)
+and expiry of an approved-but-unsent proposal (would need faked dates). PRO-2026-0008 v4 is left in review, so it
+gets a reminder every 24 hours, which shows the repeat working.
+
 ## Open issues
 
 | Issue | Status |
@@ -403,5 +427,7 @@ manager). The failure switch can only force a failure *before* hand-over, so thi
 | PRO-2026-0007 v1 (test) is approved; its frozen PDF carries the placeholder company name and terms | Test only; never send it to a real address |
 | Gmail may replace the app's Message-ID with its own | Not checked yet: compare the received message's headers with the delivery row. The subject and X-Delivery-Id header also identify the send in the Sent folder |
 | Owner's local `.env` had a second, blank `EMAIL_FROM` line (from the template) that overrode the real one | Fixed locally (blank line removed, backup kept outside the repo) |
-| Alerts appear in the app only | Emailed copies to the owner and admins arrive with Checkpoint 2.3 (alerts are stored with `email_state = pending` until then) |
+| Alerts appear in the app only | Fixed in Checkpoint 2.3: alerts are emailed (J7) |
+| Reminder wording says "1 hours" | Fix the plural in the next migration |
+| PRO-2026-0008 v4 is in review and gets a daily reminder | Intended as a live repeat check; withdraw it (salesperson) when no longer wanted |
 | ERR-U4YZ3QY5 (2026-12-29 23:43): sign-in rate-limit check failed with "fetch failed" (could not reach Supabase) | Looks like a one-off network drop; watch for repeats |
