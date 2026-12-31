@@ -700,6 +700,18 @@ Migration 0023 was pre-tested on the live database inside a transaction that was
 | N2b | Apply 0023 to the live database | 2026-12-31 | live DB | uncommitted (on 3b3b345) | postgres | all | `npm run db:migrate` (owner's go-ahead), then checks | Applied once; the 9 columns and 9 functions exist; signed-in users can't run the purge; no proposal hidden; the deployed app (old code) still works | "Applying 0023_proposal_removal.sql … done"; 9 columns, 9 functions; `authenticated` has no execute on `purge_removed_proposal`; 0 removed or requested, 14 proposals unchanged by status; scheduled job active; deployed register lists 14 of 14 | psql + browser | Pass |
 | N3 | Removal flow on the deployed app | — | deployed | — | salesperson, admin | TEST proposal | Ask, refuse, ask again, approve, check register/link/exports, restore | As in the plan | Not run: needs the code pushed | — | Pending |
 
+### Checkpoint 4.3 — Metrics against the baseline, register date filter
+
+Migration 0024 was pre-tested on the live database inside a transaction that was rolled back, then applied (Q2b).
+The owner's baseline numbers are not entered yet (the page shows "not measured").
+
+| # | Test | Date | Where | Commit | Role | Proposal | Steps | Expected | Actual | Evidence | Result |
+|---|------|------|-------|--------|------|----------|-------|----------|--------|----------|--------|
+| Q1 | Migration + all DB tests (pre-test) | 2026-12-31 | live DB (rolled back) | uncommitted (on 4c74dca) | postgres, then each role via the tests | invented test proposals | `begin;` 0024 + every `tests/db/*.test.sql` in savepoints, `rollback;` | All pass; nothing left | Exit 0, no failures; every earlier PASS line unchanged plus 6 new: time per version (submitter only, once, 5 min–200 h, within a day, logged, table read-only), metrics facts (managers/admins only, right numbers, no names or amounts, tests out, removed flagged), register first-sent time, baseline (admin only, validated, logged; reminder checks unchanged), purge removes time answers, logging failure leaves nothing. First run failed: a `then` inside `case` in a PL/pgSQL `if` (fixed with a variable); second: the test aged a frozen version and its guard refused (setup now turns triggers off for that one statement) | psql output | Pass |
+| Q2 | Unit, typecheck, lint, build | 2026-12-31 | local | uncommitted | — | — | `npx vitest run`, `npm run typecheck`, `npm run lint`, `npm run build` | All clean | 263/263 (11 new: period, monthly counts, averages with n, removed and bad call dates left out, win rate, hours parsing, baseline reading, register date filter in the business time zone incl. midnight edges); tsc, lint clean; build OK, `/metrics` partial prerender | command output | Pass |
+| Q2b | Apply 0024 to the live database | 2026-12-31 | live DB | uncommitted (on 4c74dca) | postgres | all | `npm run db:migrate` (owner's go-ahead), then checks | Applied once; new table, functions and register column exist; baseline empty; anonymous users can't read metrics; the deployed app (old code) still works | "Applying 0024_metrics.sql … done"; `version_effort` empty; `metrics_facts`, `record_version_effort`, `register_rows` with `first_sent_at`; baseline all "not measured"; `anon` has no execute on `metrics_facts`; 14 proposals; deployed register lists 14 of 14 | psql + browser | Pass |
+| Q3 | Metrics, time answer and date filter on the deployed app | — | deployed | — | manager, admin, salesperson | TEST proposal | Apply 0024, push; open Metrics; enter a baseline; submit with a time answer; filter the register by dates | As in the plan | Not run: needs the code pushed | — | Pending |
+
 ## Open issues
 
 | Issue | Status |

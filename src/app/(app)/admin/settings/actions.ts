@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { hasRole, lookupCurrentUser } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
+import { baselineSchema } from "@/lib/metrics/baseline";
 import { aiSettingsSchema, businessProfileSchema, proposalTermsSchema, rateCardSchema } from "@/lib/settings/schema";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
@@ -16,6 +17,7 @@ const SCHEMAS = {
   rate_card: rateCardSchema,
   ai_settings: aiSettingsSchema,
   self_approval: z.object({ enabled: z.boolean() }),
+  baseline: baselineSchema,
   approval_reminders: z.object({
     enabled: z.boolean(),
     first_after_hours: z.number().int().min(1, "At least 1 hour").max(336, "At most 336 hours (14 days)"),
@@ -60,6 +62,7 @@ async function save(key: SettingKey, value: unknown, userId: string): Promise<Se
   }
   revalidatePath("/admin/settings");
   revalidatePath("/admin/content");
+  revalidatePath("/metrics");
   return { ok: true, message: "Saved. New previews use it straight away; submitted versions keep the settings they were frozen with." };
 }
 

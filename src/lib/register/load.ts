@@ -23,6 +23,7 @@ type RawRow = {
   outcome: string | null;
   outcome_reason: string | null;
   follow_up_on: string | null;
+  first_sent_at: string | null;
 };
 
 /**
@@ -68,6 +69,7 @@ export async function loadRegister(supabase: UserClient): Promise<{ rows: Regist
       outcome: isOutcome(r.outcome) ? r.outcome : null,
       outcomeReason: r.outcome_reason,
       followUpOn: r.follow_up_on,
+      firstSentAt: r.first_sent_at ?? null,
     };
   });
   return { rows, capped: raw.length >= REGISTER_LIMIT };

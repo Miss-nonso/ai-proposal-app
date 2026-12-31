@@ -226,7 +226,7 @@ function submitRpcFailure(error: PostgrestError): SubmitResult | null {
 export async function submitForApproval(
   supabase: UserClient,
   user: CurrentUser,
-  args: { proposalId: string; acknowledge: boolean },
+  args: { proposalId: string; acknowledge: boolean; effortMinutes?: number | null },
 ): Promise<SubmitResult> {
   const service = createServiceClient();
   let uploadedPath: string | null = null;
@@ -363,7 +363,17 @@ export async function submitForApproval(
       await cleanup(service, buildId, uploadedPath);
       return submitRpcFailure(vErr) ?? (await failed(vErr, user.id, proposal.id));
     }
-    return { ok: true, versionId: versionId as string, message: `Version ${number} submitted for approval. Its PDF and email are now frozen.` };
+    const message = `Version ${number} submitted for approval. Its PDF and email are now frozen.`;
+    if (!args.effortMinutes) return { ok: true, versionId: versionId as string, message };
+    // The time answer is optional: if it can't be saved, the submission still stands.
+    const { error: eErr } = await supabase.rpc("record_version_effort", { p_version_id: versionId, p_minutes: args.effortMinutes });
+    if (!eErr) return { ok: true, versionId: versionId as string, message };
+    const rep = await reportError(eErr, { area: "version.effort", userId: user.id, details: { proposalId: proposal.id } });
+    return {
+      ok: true,
+      versionId: versionId as string,
+      message: `${message} The time you entered wasn’t saved (reference ${rep.reference}); the submission is not affected.`,
+    };
   } catch (err) {
     await cleanup(service, buildId, uploadedPath);
     return failed(err, user.id, args.proposalId);

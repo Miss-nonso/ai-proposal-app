@@ -12,6 +12,7 @@ export async function AppHeader() {
     { href: "/", label: "Register", show: true },
     { href: "/approvals", label: "Approvals", show: hasRole(user, "manager") },
     { href: "/team", label: "Team", show: hasRole(user, "manager") },
+    { href: "/metrics", label: "Metrics", show: hasRole(user, "manager") },
     { href: "/admin/content", label: "Content", show: hasRole(user, "admin") },
     { href: "/admin", label: "Admin", show: hasRole(user, "admin") },
   ].filter((l) => l.show);

@@ -3,6 +3,7 @@
  * Pure functions over rows the user is already allowed to see (RLS decides
  * which rows load; nothing here widens access).
  */
+import { isValidIsoDate, todayInTimeZone } from "@/lib/intake/dates";
 import { parseMoney } from "@/lib/intake/parse";
 import { followUpDue, isOutcome, SENT_STATUSES, type Outcome } from "@/lib/proposals/outcome";
 import type { VersionTotal } from "@/lib/versions/content";
@@ -27,6 +28,8 @@ export type RegisterRow = {
   outcomeReason: string | null;
   /** Next follow-up date (YYYY-MM-DD, business time zone). */
   followUpOn: string | null;
+  /** First time the mail server accepted a send of this proposal (ISO), if ever. */
+  firstSentAt: string | null;
 };
 
 export type NextAction = { key: NextActionKey; label: string; who: "salesperson" | "manager" | "none" };
@@ -114,6 +117,10 @@ export type RegisterFilters = {
   outcome: Outcome | "open" | "";
   /** Only proposals whose follow-up date is today or past. */
   followUpDue: boolean;
+  /** "Created" or "first sent" between two dates (YYYY-MM-DD, business time zone, both included). */
+  dateField: "created" | "sent";
+  from: string | null;
+  to: string | null;
 };
 
 export type ParsedFilters = { filters: RegisterFilters; problems: string[] };
@@ -142,6 +149,22 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
 
   const owner = one(sp.owner);
   const outcome = one(sp.outcome);
+  const day = (raw: string, label: string): string | null => {
+    const v = raw.trim();
+    if (!v) return null;
+    if (!isValidIsoDate(v)) {
+      problems.push(`${label} isn’t a valid date, so it was ignored.`);
+      return null;
+    }
+    return v;
+  };
+  let from = day(one(sp.from), "The “from” date");
+  let to = day(one(sp.to), "The “to” date");
+  if (from && to && from > to) {
+    problems.push("The “from” date is after the “to” date, so the dates were ignored.");
+    from = null;
+    to = null;
+  }
   return {
     filters: {
       q: one(sp.q).trim().slice(0, 100),
@@ -157,6 +180,9 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
       sort: sort === "oldest" || sort === "amount" ? sort : "updated",
       outcome: outcome === "open" || isOutcome(outcome) ? outcome : "",
       followUpDue: one(sp.due) === "1",
+      dateField: one(sp.datefield) === "sent" ? "sent" : "created",
+      from,
+      to,
     },
     problems,
   };
@@ -172,7 +198,12 @@ export function ageInDays(iso: string, today: string): number {
   return Math.max(0, Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${iso.slice(0, 10)}T00:00:00Z`)) / 86_400_000));
 }
 
-export function applyFilters(rows: RegisterRow[], f: RegisterFilters, today: string): RegisterRow[] {
+/** Business-time-zone calendar date (YYYY-MM-DD) of an ISO timestamp. */
+export function dayIn(iso: string, timeZone: string): string {
+  return todayInTimeZone(timeZone, new Date(iso));
+}
+
+export function applyFilters(rows: RegisterRow[], f: RegisterFilters, today: string, timeZone = "UTC"): RegisterRow[] {
   const q = f.q.toLowerCase();
   const out = rows.filter((r) => {
     if (f.status) {
@@ -197,6 +228,13 @@ export function applyFilters(rows: RegisterRow[], f: RegisterFilters, today: str
     if (f.outcome === "open" && !((SENT_STATUSES as readonly string[]).includes(r.status) && r.outcome === null)) return false;
     if (f.outcome && f.outcome !== "open" && r.outcome !== f.outcome) return false;
     if (f.followUpDue && !followUpDue(r, today)) return false;
+    if (f.from || f.to) {
+      const iso = f.dateField === "sent" ? r.firstSentAt : r.createdAt;
+      if (!iso) return false; // "sent between" leaves out proposals never sent
+      const d = dayIn(iso, timeZone);
+      if (f.from && d < f.from) return false;
+      if (f.to && d > f.to) return false;
+    }
     return true;
   });
 
@@ -208,5 +246,5 @@ export function applyFilters(rows: RegisterRow[], f: RegisterFilters, today: str
 }
 
 export function hasActiveFilters(f: RegisterFilters): boolean {
-  return !!(f.q || f.status || f.owner || f.minCents !== null || f.maxCents !== null || f.version || f.olderThanDays !== null || f.action || f.hideTests || f.outcome || f.followUpDue);
+  return !!(f.q || f.status || f.owner || f.minCents !== null || f.maxCents !== null || f.version || f.olderThanDays !== null || f.action || f.hideTests || f.outcome || f.followUpDue || f.from || f.to);
 }

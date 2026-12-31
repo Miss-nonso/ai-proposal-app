@@ -35,7 +35,14 @@ export async function checkSubmit(input: unknown): Promise<SubmitResult> {
 
 /** Freezes a version (PDF built once, hashed, stored) and sends it for approval. */
 export async function submitProposal(input: unknown): Promise<SubmitResult> {
-  const parsed = z.object({ proposalId: z.uuid(), acknowledge: z.boolean() }).safeParse(input);
+  const parsed = z
+    .object({
+      proposalId: z.uuid(),
+      acknowledge: z.boolean(),
+      // Optional "about how long did this take?" (metrics); never blocks the submission.
+      effortMinutes: z.number().int().min(5).max(12000).nullable().optional(),
+    })
+    .safeParse(input);
   if (!parsed.success) return { ok: false, message: "Invalid request." };
   const c = await current("version.submit.auth");
   if (c.status !== "ok") return notOk(c);

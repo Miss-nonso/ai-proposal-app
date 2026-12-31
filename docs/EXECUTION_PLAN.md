@@ -427,14 +427,24 @@ disappear — they count removed ones separately.
 
 ### Checkpoint 4.3 — Metrics against the baseline
 
-- A metrics page for managers and admins, by month: proposals created and sent, days from the call to the send
-  (`call_date` to the first accepted delivery), correction rounds (versions and returns before approval), win rate
-  (Won ÷ decided outcomes), and hours per proposal from an optional "About how long did this take?" asked at submission.
-  Test proposals are left out. The owner's baseline numbers (DECISIONS → Baseline) are shown beside each measure.
-- Register: a "created / sent between" date filter for looking back.
+- A metrics page (header → Metrics) for managers and admins, last 3/6/12/24 months, by business-time-zone month:
+  proposals created and sent, days from the call to the send (`call_date` to the first time the mail server accepted
+  it), correction rounds (versions submitted before the one sent), win rate (Won ÷ decided outcomes, open ones shown
+  apart), and hours per proposal from an optional "About how long did this version take you?" at submission (added up
+  over the versions until the one sent). Test proposals are left out; removed ones are counted apart. Every figure
+  shows how many proposals it is based on.
+- The database returns only dates, counts, outcomes and time answers (`metrics_facts`, managers and admins only: no
+  names, emails or amounts); the app groups them by month.
+- The owner's baseline numbers are an admin setting (database, logged), edited on the metrics page and shown beside
+  each measure. They never go in the repository.
+- The time answer is recorded through a logged Postgres function, only by the person who submitted that version, once,
+  within a day; if it can't be saved the submission still stands and says so.
+- Register: a "created / first sent between" date filter (business time zone, both days included).
 
-What could break: misleading numbers from small samples or missing call dates — each measure shows how many proposals it
-is based on; slow queries on the free tier — computed per month with indexes, not row by row.
+What could break: misleading numbers from small samples or missing call dates — each measure shows its count, and a
+call date after the send is left out and reported; the register function is rebuilt (with the first-sent time) and
+the settings check is rebuilt (with the baseline) — both covered by the database tests; a failure saving the time
+answer must never undo a submission; time answers must go with their versions when a proposal is permanently deleted.
 
 ## STAGE 5 — Handover
 

@@ -65,6 +65,7 @@ const row = (p: Partial<RegisterRow>): RegisterRow => ({
   outcome: null,
   outcomeReason: null,
   followUpOn: null,
+  firstSentAt: null,
   ...p,
 });
 

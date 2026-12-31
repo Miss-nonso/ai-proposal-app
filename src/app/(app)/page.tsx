@@ -170,6 +170,24 @@ function Filters({ f, owners, showOwner }: { f: RegisterFilters; owners: Array<[
           ))}
         </select>
       </div>
+      <fieldset className="sm:col-span-2">
+        <legend className={labelCls}>Created or first sent between</legend>
+        <div className="flex flex-wrap items-center gap-2">
+          <select name="datefield" defaultValue={f.dateField} aria-label="Which date" className={`${field} w-auto`}>
+            <option value="created">Created</option>
+            <option value="sent">First sent</option>
+          </select>
+          <label className="sr-only" htmlFor="r-from">
+            From
+          </label>
+          <input id="r-from" type="date" name="from" defaultValue={f.from ?? ""} className={`${field} w-auto`} />
+          <span className="text-sm text-zinc-500">to</span>
+          <label className="sr-only" htmlFor="r-to">
+            To
+          </label>
+          <input id="r-to" type="date" name="to" defaultValue={f.to ?? ""} className={`${field} w-auto`} />
+        </div>
+      </fieldset>
       <div>
         <label htmlFor="r-sort" className={labelCls}>
           Sort
@@ -257,7 +275,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
   const today = todayInTimeZone(timeZone);
   const canCreate = hasRole(user, "salesperson");
   const { filters, problems } = parseFilters(sp);
-  const shown = applyFilters(rows, filters, today);
+  const shown = applyFilters(rows, filters, today, timeZone);
   const owners = [...new Map(rows.map((r) => [r.ownerId, r.ownerName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { timeZone, dateStyle: "medium" });
   // Follow-up dates are calendar dates in the business time zone already.

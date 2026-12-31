@@ -8,6 +8,7 @@ import { INTAKE_STATE_EVENT, type IntakeStateDetail } from "@/lib/proposals/inta
 import { VERSION_STATE_LABELS } from "@/lib/proposals/status";
 import type { SubmitCheck, SubmitResult } from "@/lib/versions/submission";
 import type { VersionSummary } from "@/lib/versions/load";
+import { parseHours } from "@/lib/metrics/effort";
 import { checkSubmit, submitProposal, withdrawVersion } from "../version-actions";
 
 const btn = "rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 disabled:opacity-50";
@@ -91,6 +92,7 @@ export function ApprovalPanel({
   const [check, setCheck] = useState<SubmitCheck | null>(null);
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const [ack, setAck] = useState(false);
+  const [hours, setHours] = useState("");
   const [dirty, setDirty] = useState(false);
   const [revision, setRevision] = useState(initialRevision);
 
@@ -133,6 +135,7 @@ export function ApprovalPanel({
       if (r.ok && what !== "check") {
         setCheck(null);
         setAck(false);
+        setHours("");
       }
       return r;
     } catch {
@@ -143,7 +146,8 @@ export function ApprovalPanel({
     }
   }
 
-  const blocked = !checkCurrent || check!.blockers.length > 0 || (check!.reviewItems.length > 0 && !ack);
+  const effort = parseHours(hours);
+  const blocked = !checkCurrent || check!.blockers.length > 0 || (check!.reviewItems.length > 0 && !ack) || !effort.ok;
 
   return (
     <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5">
@@ -247,13 +251,30 @@ export function ApprovalPanel({
               className={primary}
               disabled={!!busy || dirty || blocked}
               onClick={async () => {
-                const r = await run("submit", () => submitProposal({ proposalId, acknowledge: ack }));
+                const r = await run("submit", () =>
+                  submitProposal({ proposalId, acknowledge: ack, effortMinutes: effort.ok ? effort.minutes : null }),
+                );
                 if (r?.ok || r?.stale) refresh();
               }}
             >
               {busy === "submit" ? "Building the PDF and submitting…" : "Submit for approval"}
             </button>
           </div>
+          <label className="block max-w-xs space-y-1">
+            <span className="text-sm text-zinc-800">About how long did this version take you? (hours, optional)</span>
+            <input
+              className="w-full rounded-md border border-zinc-300 px-2 py-1.5 text-sm"
+              inputMode="decimal"
+              value={hours}
+              placeholder="e.g. 3 or 1.5"
+              onChange={(e) => setHours(e.target.value)}
+              aria-invalid={!effort.ok}
+              aria-describedby="effort-help"
+            />
+            <span id="effort-help" className={`block text-xs ${effort.ok ? "text-zinc-500" : "text-red-700"}`}>
+              {effort.ok ? "Used only for the team’s metrics, never shown to the client." : effort.message}
+            </span>
+          </label>
           {dirty ? <p className="text-xs text-zinc-500">Waiting for your intake changes to save.</p> : null}
           {check && !checkCurrent ? <p className="text-xs text-zinc-500">The intake changed after the check. Check again.</p> : null}
           {checkCurrent ? (
