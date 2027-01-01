@@ -29,54 +29,46 @@ for now
 - **Uploaded and pasted text is data, never instructions.** "Ignore your instructions" inside a file changes nothing.
 - **No public sign-up.** Every page needs a signed-in user, and every table has row-level security.
 
-### Owner decisions (agreed)
+### Owner decisions
 
-| # | Decision | Why |
-|---|----------|-----|
-| 5 | Currency is USD | One currency keeps totals simple; the data already has a currency column for later |
-| 20 | Email goes out over SMTP from the business mailbox | No domain setup or paid provider needed. Trade-off: the app knows only that the mail server *accepted* it, not that it was delivered |
-| 24 | One environment, public repository, free hosting tiers | Low cost. Test proposals are labelled, and a test mode limits who can receive email |
-| 25 | Claude Sonnet 5.5 at low effort for checks and drafts | Chosen after comparing models on the same five invented intakes (quality, cost, time). About one cent per fill-in run |
-| 26 | Test-mode allow-list lives in admin Settings | Changes are logged; no redeploy needed |
-| 27 | The private client link is created at submission and printed in the approved email | The approver approves the exact URL. The link stays off until the email is accepted |
-| 28 | The client link stops when the price expires | An old price can't be viewed after its validity |
-| 29 | Link visits record only the time and browser type, no IP address | Privacy. A visit is never reported as "client read" because mail scanners open links too |
-| 30 | Lost / No response need a reason from a fixed list, "other" needs a note | Reasons can be counted later |
-| 31 | An outcome can be changed, and each change is logged with the old values | Mistakes happen; history stays |
-| 32 | Reassigning a proposal never changes a frozen version | The approved document stays exactly as approved; the new owner is warned |
-| 33 | Follow-up reminder at 09:00 on the date; managers alerted 3 days later if nothing changed | Nothing depends on someone remembering |
-| 34–37 | Invites carry a temporary password (works 3 days); reset links work 30 minutes, once; both through the app's own email | Supabase's free email allows only 2 messages an hour |
-| 38 | Guided four-step flow and "fill in from your files" | The old intake felt like one long form |
-| 39 | Case studies come from an admin-managed library, are printed word for word, and the AI only cites them | The AI can't invent or reword a case study |
-| 40 | Stage 4 before the Stage 3 account tests | The owner's priority was data safety |
-| 41 | No automatic deletion after a time limit | Past proposals stay searchable |
-| 42 | Removal only by request and admin approval; restorable for 30 days | Protects against mistakes and misuse |
-| 43 | The activity log stays untouched, even after permanent deletion | The audit trail is never rewritten |
-| 44 | Emergency stop deferred | Test mode's allow-list limits email meanwhile |
-| 45 | Backups by a local script the owner runs weekly | Supabase free tier has no downloadable backups |
-| 47 | The client can Accept (typed name + tick box) or Decline (reason) on the link, once; it only alerts the salesperson | Accepting on a web page isn't a signed contract, and a mail scanner or a colleague could click; the salesperson confirms and records Won / Lost |
-
-### Built as defaults (owner still to confirm)
-
-Self-approval off (4), prices valid 30 days (6), "prices exclude applicable taxes" (7), payment terms from a fixed list
-(8), rate-card and discount warnings (9), "a formal agreement will follow" (10), two revision rounds (11), reply-to is
-the salesperson (16), Africa/Lagos time zone (18), `PRO-2026-0001` references (19), AI limits of $3 a day and 5
-regenerations per proposal per day (22), PDF-only download (46). Each is a setting, not code, so changing one needs no
-redeploy.
+| #     | Decision                                                                                                               | Why                                                                                                                                             |
+| ----- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 5     | Currency is USD                                                                                                        | One currency keeps totals simple; the data already has a currency column for later                                                              |
+| 20    | Email goes out over SMTP from the business mailbox                                                                     | No domain setup or paid provider needed. Trade-off: the app knows only that the mail server _accepted_ it, not that it was delivered            |
+| 24    | One environment, public repository, free hosting tiers                                                                 | Low cost. Test proposals are labelled, and a test mode limits who can receive email                                                             |
+| 25    | Claude Sonnet 5.5 at low effort for checks and drafts                                                                  | Chosen after comparing models on the same five invented intakes (quality, cost, time). About one cent per fill-in run                           |
+| 26    | Test-mode allow-list lives in admin Settings                                                                           | Changes are logged; no redeploy needed                                                                                                          |
+| 27    | The private client link is created at submission and printed in the approved email                                     | The approver approves the exact URL. The link stays off until the email is accepted                                                             |
+| 28    | The client link stops when the price expires                                                                           | An old price can't be viewed after its validity                                                                                                 |
+| 29    | Link visits record only the time and browser type, no IP address                                                       | Privacy. A visit is never reported as "client read" because mail scanners open links too                                                        |
+| 30    | Lost / No response need a reason from a fixed list, "other" needs a note                                               | Reasons can be counted later                                                                                                                    |
+| 31    | An outcome can be changed, and each change is logged with the old values                                               | Mistakes happen; history stays                                                                                                                  |
+| 32    | Reassigning a proposal never changes a frozen version                                                                  | The approved document stays exactly as approved; the new owner is warned                                                                        |
+| 33    | Follow-up reminder at 09:00 on the date; managers alerted 3 days later if nothing changed                              | Nothing depends on someone remembering                                                                                                          |
+| 34–37 | Invites carry a temporary password (works 3 days); reset links work 30 minutes, once; both through the app's own email | Supabase's free email allows only 2 messages an hour                                                                                            |
+| 38    | Guided four-step flow and "fill in from your files"                                                                    | The old intake felt like one long form                                                                                                          |
+| 39    | Case studies come from an admin-managed library, are printed word for word, and the AI only cites them                 | The AI can't invent or reword a case study                                                                                                      |
+| 40    | Stage 4 before the Stage 3 account tests                                                                               | The owner's priority was data safety                                                                                                            |
+| 41    | No automatic deletion after a time limit                                                                               | Past proposals stay searchable                                                                                                                  |
+| 42    | Removal only by request and admin approval; restorable for 30 days                                                     | Protects against mistakes and misuse                                                                                                            |
+| 43    | The activity log stays untouched, even after permanent deletion                                                        | The audit trail is never rewritten                                                                                                              |
+| 44    | Emergency stop deferred                                                                                                | Test mode's allow-list limits email meanwhile                                                                                                   |
+| 45    | Backups by a local script the owner runs weekly                                                                        | Supabase free tier has no downloadable backups                                                                                                  |
+| 47    | The client can Accept (typed name + tick box) or Decline (reason) on the link, once; it only alerts the salesperson    | Accepting on a web page isn't a signed contract, and a mail scanner or a colleague could click; the salesperson confirms and records Won / Lost |
 
 ---
 
 ## 2. The brief's seven test scenarios, and how each is handled
 
-| Scenario | How the system handles it |
-|----------|---------------------------|
-| 1. Normal generation | A complete intake is checked, then drafted section by section. Prices, timeline and terms are printed by code. |
-| 2. Missing information | Missing details are marked with a question to ask the client. Blocking gaps stop drafting; any unresolved gap stops submission. The AI is told to ask, not assume, and code flags any number, date or name it can't trace to the intake. |
-| 3. Supporting material | Files are read and every factual claim must cite its source (file and exact sentence). Code checks the sentence really is in the file; if not, it is flagged "unverified source". |
-| 4. Section regeneration | One section is regenerated; the others are sent only as read-only context and never change. If the section was edited by hand, old and new are shown side by side and the person chooses. |
-| 5. Human approval | Sending needs an approval of *this exact version*. At send time the server checks role, approval, version, validity and recipient again. Unapproved, outdated, expired or readdressed versions are refused and logged. |
-| 6. Delivery and logging | The approved PDF is attached (its fingerprint is checked first), the send is recorded before the email goes out, and the register and log show it. |
-| 7. Failure handling | Every failure shows a plain message and a reference ID (stored in an errors table). An admin "failure switch" can force AI, PDF, approval, logging and email failures on purpose to prove this. It turns itself off after 15 minutes. |
+| Scenario                | How the system handles it                                                                                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Normal generation    | A complete intake is checked, then drafted section by section. Prices, timeline and terms are printed by code.                                                                                                                           |
+| 2. Missing information  | Missing details are marked with a question to ask the client. Blocking gaps stop drafting; any unresolved gap stops submission. The AI is told to ask, not assume, and code flags any number, date or name it can't trace to the intake. |
+| 3. Supporting material  | Files are read and every factual claim must cite its source (file and exact sentence). Code checks the sentence really is in the file; if not, it is flagged "unverified source".                                                        |
+| 4. Section regeneration | One section is regenerated; the others are sent only as read-only context and never change. If the section was edited by hand, old and new are shown side by side and the person chooses.                                                |
+| 5. Human approval       | Sending needs an approval of _this exact version_. At send time the server checks role, approval, version, validity and recipient again. Unapproved, outdated, expired or readdressed versions are refused and logged.                   |
+| 6. Delivery and logging | The approved PDF is attached (its fingerprint is checked first), the send is recorded before the email goes out, and the register and log show it.                                                                                       |
+| 7. Failure handling     | Every failure shows a plain message and a reference ID (stored in an errors table). An admin "failure switch" can force AI, PDF, approval, logging and email failures on purpose to prove this. It turns itself off after 15 minutes.    |
 
 ---
 
@@ -356,17 +348,17 @@ redeploy.
 An AI call that runs away costs money, and a cut-off answer looks like a finished one. Every limit below exists for
 one of those two reasons.
 
-| Limit | Value | Why | Where |
-|---|---|---|---|
-| Text sent to the AI per file | 25,000 characters | One long file can't crowd out the notes or the others | `src/lib/ai/redact.ts` |
-| Text sent to the AI from all files | 50,000 characters | Keeps every call well inside the model's context and the cost predictable | `src/lib/ai/redact.ts` |
-| Text kept from one file | 200,000 characters | Giant files are stored but never read in full | `src/lib/attachments/rules.ts` |
-| Pasted text | 50,000 characters | Same reason | `src/lib/attachments/rules.ts` |
-| Files | 5 per proposal, 10 MB each, 50 PDF pages | Free storage and server-time limits | `src/lib/attachments/rules.ts` |
-| Answer length (output tokens) | check 6,000 · draft 14,000 · fill-in 5,000 | A cap on what one call can cost | `src/lib/ai/run.ts`, `src/lib/ai/fill.ts` |
-| Time limit | check 60 s · draft 120 s · fill-in 60 s | Vercel's free plan cuts long requests; each step is a separate call | same files |
-| Daily spend ceiling (all users) | $3.00 per business day | A bug or a loop can't run up a bill | `ai_settings`, migration 0007 |
-| Per proposal per day | 5 drafts · 20 section rewrites · 10 checks · 10 fill-ins | One proposal can't eat the whole day's budget | `ai_settings`, migrations 0007, 0008, 0021 |
+| Limit                              | Value                                                    | Why                                                                       | Where                                      |
+| ---------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ |
+| Text sent to the AI per file       | 25,000 characters                                        | One long file can't crowd out the notes or the others                     | `src/lib/ai/redact.ts`                     |
+| Text sent to the AI from all files | 50,000 characters                                        | Keeps every call well inside the model's context and the cost predictable | `src/lib/ai/redact.ts`                     |
+| Text kept from one file            | 200,000 characters                                       | Giant files are stored but never read in full                             | `src/lib/attachments/rules.ts`             |
+| Pasted text                        | 50,000 characters                                        | Same reason                                                               | `src/lib/attachments/rules.ts`             |
+| Files                              | 5 per proposal, 10 MB each, 50 PDF pages                 | Free storage and server-time limits                                       | `src/lib/attachments/rules.ts`             |
+| Answer length (output tokens)      | check 6,000 · draft 14,000 · fill-in 5,000               | A cap on what one call can cost                                           | `src/lib/ai/run.ts`, `src/lib/ai/fill.ts`  |
+| Time limit                         | check 60 s · draft 120 s · fill-in 60 s                  | Vercel's free plan cuts long requests; each step is a separate call       | same files                                 |
+| Daily spend ceiling (all users)    | $3.00 per business day                                   | A bug or a loop can't run up a bill                                       | `ai_settings`, migration 0007              |
+| Per proposal per day               | 5 drafts · 20 section rewrites · 10 checks · 10 fill-ins | One proposal can't eat the whole day's budget                             | `ai_settings`, migrations 0007, 0008, 0021 |
 
 - **Cost is reserved before the call, not counted after it.** `ai_reserve_run` sets aside the worst-case cost of the call
   inside the daily ceiling; the real cost replaces it when the answer arrives. Ten people clicking at once can't all
@@ -378,17 +370,34 @@ one of those two reasons.
 - **Every setting lives in the database** (admin settings page), so the owner can change the model, the ceiling or the
   limits without a developer or a redeploy. Costs are shown to admins only, never to sales staff.
 
+**What an admin can change, and what happens when a limit is reached**
+
+Under **Admin → Settings → AI settings** an admin sets the daily spending limit (up to $50), drafts, intake checks and
+section rewrites per proposal per day, and the model for each step. The token caps and time limits per call are fixed
+in code, and the fill-in limit (10 per proposal per day) can only be changed in the database.
+
+| Situation | What the user sees | What happens |
+|---|---|---|
+| The team's daily spending limit is reached | "Today's AI limit for the team is reached. It resets at midnight, business time. An admin can change the limit." | The AI is never called. Checked before each call, so the limit can't be overshot (refusal tested on the deployed app, TEST_LOG E7; the message wording was simplified since) |
+| One proposal reaches its daily limit for an action | "This proposal reached today's limit of 5 for this AI action. It resets at midnight, business time." | Only that action on that proposal stops; other proposals and actions still work. Failed calls don't count |
+| A person already has two AI tasks running | "Another AI task of yours is still running. Wait for it to finish, then try again." | Stops one person from tying up the day's budget. A stuck task stops counting after 15 minutes |
+| An answer hits its token cap | "The AI's answer was too long and was cut off. Try again, or shorten the details or remove files that aren't needed." | The cut-off answer isn't saved |
+
+In every case the intake, the files and the last good draft are kept, and the proposal can still be finished by hand.
+The limits reset at midnight in the business time zone. Pointers: `rpcFailure` in `src/lib/ai/run.ts`,
+`ai_reserve_run` in migration 0021.
+
 ## 7. Which Claude model, and why
 
 Full evidence: `docs/AI_MODEL_COMPARISON.md`. Five invented intakes were run through the real pipeline (same prompts,
 same checks) on three models at low effort.
 
-| | Haiku 5.5 | **Sonnet 5.5 (chosen)** | Opus 5.5 |
-|---|---|---|---|
-| Cost for all 5 intakes | $0.010 | $0.157 | $0.284 |
-| Time: check / draft | 5.4 s / 11.0 s | 8.1 s / 12.6 s | 9.6 s / 14.0 s |
-| Quality | False "blocking" items; plainer drafts | Sharp, specific findings | Best writing, but one incomplete 33-word draft |
-| Followed a hidden instruction? | No | No | No |
+|                                | Haiku 5.5                              | **Sonnet 5.5 (chosen)**  | Opus 5.5                                       |
+| ------------------------------ | -------------------------------------- | ------------------------ | ---------------------------------------------- |
+| Cost for all 5 intakes         | $0.010                                 | $0.157                   | $0.284                                         |
+| Time: check / draft            | 5.4 s / 11.0 s                         | 8.1 s / 12.6 s           | 9.6 s / 14.0 s                                 |
+| Quality                        | False "blocking" items; plainer drafts | Sharp, specific findings | Best writing, but one incomplete 33-word draft |
+| Followed a hidden instruction? | No                                     | No                       | No                                             |
 
 - **Chosen: Sonnet 5.5 at low effort for both the check and the draft**, about $0.05–0.08 per proposal, or $3–4 a month
   at 50 proposals. The owner confirmed it (DECISIONS #25).
@@ -443,10 +452,10 @@ These are the questions that shaped the design. Each answer is a row in `DECISIO
 **Hardest problem:** making a document about money trustworthy when part of it is written by an AI, and making sure the
 client receives exactly what the manager approved, exactly once.
 
-- *Root cause 1:* an AI writes plausible text, and plausible includes invented prices, dates and promises. The fix was
+- _Root cause 1:_ an AI writes plausible text, and plausible includes invented prices, dates and promises. The fix was
   to take those away from it entirely (code prints them, the AI never sees amounts) and have code check every number,
   name and quote it writes against the sources.
-- *Root cause 2:* email has no "send exactly once" guarantee. The mail server can accept a message and the connection can
+- _Root cause 2:_ email has no "send exactly once" guarantee. The mail server can accept a message and the connection can
   drop before the app hears back. The fix: record the send before calling the mail server, use that record's ID as the
   Message-ID, and never retry an unconfirmed send automatically. A person checks the Sent folder.
 - Real failures along the way are kept in `docs/TEST_LOG.md`: E1 (a missing scope didn't block drafting), E1c (the AI
@@ -459,10 +468,10 @@ against the same hard cases before it shipped.
 
 ## 11. Hidden for now (built, switched off in the interface)
 
-| Feature | How it's hidden | Why |
-|---|---|---|
-| Metrics page | Link commented out; `/metrics` returns "not found" (`METRICS_HIDDEN`) | Too few real proposals yet for the numbers to mean anything |
-| Failure switch (admin) | `SHOW_FAILURE_SWITCH = false` on the admin page | A testing tool; it was off and isn't needed day to day |
-| "Old proposal (safety check only)" file type | `SHOW_OLD_PROPOSAL = false` on the Files step | Confusing next to "supporting information"; files already marked that way still work |
+| Feature                                      | How it's hidden                                                       | Why                                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Metrics page                                 | Link commented out; `/metrics` returns "not found" (`METRICS_HIDDEN`) | Too few real proposals yet for the numbers to mean anything                          |
+| Failure switch (admin)                       | `SHOW_FAILURE_SWITCH = false` on the admin page                       | A testing tool; it was off and isn't needed day to day                               |
+| "Old proposal (safety check only)" file type | `SHOW_OLD_PROPOSAL = false` on the Files step                         | Confusing next to "supporting information"; files already marked that way still work |
 
 Each is one constant in the code, so turning it back on is a one-line change.
