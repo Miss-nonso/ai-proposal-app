@@ -1,6 +1,7 @@
 import "server-only";
 import { reportError } from "@/lib/errors";
 import { createServiceClient } from "@/lib/supabase/admin";
+import type { ClientAnswer } from "./response";
 import { browserLabel, hashLinkToken } from "./token";
 
 export type LinkView = {
@@ -19,6 +20,8 @@ export type LinkView = {
   issue_date?: string;
   valid_until?: string;
   expires_at?: string;
+  /** The client's answer on this link, if they gave one (shown instead of the Accept / Decline forms). */
+  response?: { decision: "accepted" | "declined"; responded_at: string; responded_on: string } | null;
   errorReference?: string;
 };
 
@@ -45,6 +48,30 @@ export async function requestNewLink(token: string, userAgent: string | null): P
     return String(data);
   } catch (err) {
     await reportError(err, { area: "link.request" });
+    return "error";
+  }
+}
+
+/**
+ * Records the client's Accept / Decline. Returns recorded | already | invalid | busy | not_found | a link status
+ * (the link stopped being active) | error. It alerts the salesperson; it never sets Won / Lost.
+ */
+export async function respondToLink(token: string, answer: ClientAnswer, userAgent: string | null): Promise<string> {
+  const hash = hashLinkToken(token);
+  if (!hash) return "not_found";
+  try {
+    const { data, error } = await createServiceClient().rpc("respond_to_link", {
+      p_token_hash: hash,
+      p_decision: answer.decision,
+      p_name: answer.decision === "accepted" ? answer.name : "",
+      p_reason: answer.decision === "declined" ? answer.reason : "",
+      p_note: answer.decision === "declined" ? answer.note : "",
+      p_browser: browserLabel(userAgent),
+    });
+    if (error) throw error;
+    return String(data);
+  } catch (err) {
+    await reportError(err, { area: "link.respond", details: { decision: answer.decision } });
     return "error";
   }
 }

@@ -1,8 +1,18 @@
 import type { UserClient } from "@/lib/ai/run";
 import { hasRole, type CurrentUser } from "@/lib/auth";
-import { addDays, followUpDue, isOutcome, outcomeText, SENT_STATUSES } from "@/lib/proposals/outcome";
+import { reportError } from "@/lib/errors";
+import { addDays, followUpDue, isOutcome, LOST_REASONS, outcomeText, SENT_STATUSES } from "@/lib/proposals/outcome";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { FollowUpForm, OutcomeForm, ReassignForm } from "./outcome-forms";
+
+type ClientAnswerRow = {
+  decision: "accepted" | "declined";
+  signer_name: string;
+  reason: string | null;
+  note: string;
+  responded_at: string;
+  proposal_versions: { number: number } | null;
+};
 
 type Row = {
   status: string;
@@ -58,6 +68,16 @@ export async function OutcomePanel({
   ]);
   if (byRes.error) throw byRes.error;
   if (peopleRes.error) throw peopleRes.error;
+  // The client's Accept / Decline on the link (DECISIONS 47). Read under RLS. It informs; it never sets the outcome.
+  // If it can't be read, the rest of the panel still works and the error is reported.
+  const answersRes = await supabase
+    .from("client_responses")
+    .select("decision, signer_name, reason, note, responded_at, proposal_versions(number)")
+    .eq("proposal_id", proposalId)
+    .order("responded_at", { ascending: false });
+  if (answersRes.error) await reportError(answersRes.error, { area: "outcome.client_answers" });
+  const answers = (answersRes.data ?? []) as unknown as ClientAnswerRow[];
+
   const people = ((peopleRes.data ?? []) as Array<{ id: string; full_name: string }>)
     .filter((x) => x.id !== p.owner_id)
     .map((x) => ({ id: x.id, name: x.full_name }));
@@ -74,6 +94,34 @@ export async function OutcomePanel({
       <h2 id="outcome-h" className="text-base font-semibold text-zinc-900">
         Outcome and follow-up
       </h2>
+
+      {answers.length ? (
+        <ul className="mt-3 space-y-2" aria-label="The client's answers on the proposal link">
+          {answers.map((a) => (
+            <li
+              key={a.responded_at}
+              className={`rounded-md px-3 py-2 text-sm ${a.decision === "accepted" ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}
+            >
+              <span className="font-medium">
+                {a.decision === "accepted"
+                  ? `The client accepted version ${a.proposal_versions?.number ?? "?"} on the link`
+                  : `The client declined version ${a.proposal_versions?.number ?? "?"} on the link`}
+              </span>{" "}
+              · {fmtTime(a.responded_at)}
+              {a.decision === "accepted" ? (
+                <> · name given: “{a.signer_name}”</>
+              ) : (
+                <>
+                  {" "}
+                  · reason: {LOST_REASONS.find((x) => x.value === a.reason)?.label.replace(/ \(say in the note\)$/, "") ?? a.reason}
+                  {a.note ? ` – ${a.note}` : ""}
+                </>
+              )}
+              {!outcome ? <span className="block text-xs">Confirm with the client, then record the result below.</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {sent || outcome ? (
         <div className="mt-3 grid gap-6 md:grid-cols-2">

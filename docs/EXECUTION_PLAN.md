@@ -446,6 +446,19 @@ call date after the send is left out and reported; the register function is rebu
 the settings check is rebuilt (with the baseline) — both covered by the database tests; a failure saving the time
 answer must never undo a submission; time answers must go with their versions when a proposal is permanently deleted.
 
+### Checkpoint 4.4 — Client Accept / Decline on the link (DECISIONS row 47)
+
+- On an active link the client sees "Your answer": **Accept** (full name + tick "I accept this proposal; a formal
+  agreement will follow") or **Decline** (reason from the Lost list, optional note, "other" needs a note). Plain forms.
+- One answer per link, recorded through a logged server-only Postgres function (`respond_to_link`, migration 0025),
+  rate-limited; the answer is append-only. After answering, the page shows the answer and date and says to contact the
+  salesperson to change it.
+- The salesperson (and admins) get an alert; the Outcome panel shows the answer. Won / Lost stays the salesperson's call.
+
+What could break: the public page must not accept answers on expired, replaced or revoked links (checked in the
+database); `open_link` is rebuilt (returns the answer) — covered by the database tests; a failed log must leave no
+answer; permanent deletion must remove answers; the in-app panel must still load if answers can't be read.
+
 ## STAGE 5 — Handover
 
 - One-page overview: problem, users, flow, what AI does and does not decide, the approval rule, data handling, monthly cost, known limits, success measures, support contacts (business + technical).

@@ -49,6 +49,7 @@ the evidence for each is in `docs/TEST_LOG.md`. Owner decisions are numbered as 
 | 43 | The activity log stays untouched, even after permanent deletion | The audit trail is never rewritten |
 | 44 | Emergency stop deferred | Test mode's allow-list limits email meanwhile |
 | 45 | Backups by a local script the owner runs weekly | Supabase free tier has no downloadable backups |
+| 47 | The client can Accept (typed name + tick box) or Decline (reason) on the link, once; it only alerts the salesperson | Accepting on a web page isn't a signed contract, and a mail scanner or a colleague could click; the salesperson confirms and records Won / Lost |
 
 ### Built as defaults (owner still to confirm)
 
@@ -191,6 +192,11 @@ redeploy.
 - Revoked by the owner or a manager → stops at once; logged.
 - Proposal removed → the link stops.
 - A visit (or a mail scanner) changes nothing.
+- Accept / Decline (row 47): only on an active link. Accept needs a typed name and a tick box; Decline needs a reason
+  ("other" needs a note). One answer per link: a second try says "already answered, contact us". The answer can't be
+  edited or deleted (only permanent deletion of the proposal removes it). It alerts the salesperson and admins and is
+  logged, but never sets Won / Lost. Expired, replaced or revoked links show no forms. Rate-limited. Works without
+  JavaScript. The client's email is not asked for or stored.
 
 ### Outcomes, follow-up and reassignment
 

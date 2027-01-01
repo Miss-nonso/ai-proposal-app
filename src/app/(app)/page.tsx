@@ -284,10 +284,14 @@ function exportQuery(sp: Record<string, string | string[] | undefined>): string 
 /** CSV exports for managers and admins. Each export is logged before the file is served. */
 function Exports({ query, hasFilters }: { query: string; hasFilters: boolean }) {
   return (
-    <div className="flex flex-wrap items-end gap-x-6 gap-y-3 px-5 pt-3 text-sm">
-      <a href={`/api/export/register${query}`} className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-medium text-zinc-800 hover:bg-zinc-50">
-        Export register (CSV){hasFilters ? " – filtered" : ""}
-      </a>
+    <section aria-labelledby="exports-h" className="border-b border-zinc-200 bg-zinc-50 px-5 py-4 text-sm">
+      <h2 id="exports-h" className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+        Downloads (CSV)
+      </h2>
+      <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-3">
+        <a href={`/api/export/register${query}`} className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-medium text-zinc-800 hover:bg-zinc-50">
+          Export register (CSV){hasFilters ? " – filtered" : ""}
+        </a>
       <form method="get" action="/api/export/events" className="flex flex-wrap items-end gap-2">
         <div>
           <label htmlFor="x-days" className={labelCls}>
@@ -305,8 +309,9 @@ function Exports({ query, hasFilters }: { query: string; hasFilters: boolean }) 
           Export event log (CSV)
         </button>
       </form>
-      <p className="w-full text-xs text-zinc-500">Exports are recorded in the event log. Spreadsheet formulas in the data are shown as text.</p>
-    </div>
+      </div>
+      <p className="mt-2 text-xs text-zinc-500">Exports are recorded in the event log. Spreadsheet formulas in the data are shown as text.</p>
+    </section>
   );
 }
 
@@ -367,12 +372,16 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
             {problems.join(" ")}
           </p>
         ) : null}
-        <p className="px-5 pt-3 text-xs text-zinc-500" aria-live="polite">
-          {shown.length} of {rows.length} proposal{rows.length === 1 ? "" : "s"}
-          {capped ? ` (only the ${REGISTER_LIMIT} most recently updated are searched)` : ""}. Amounts: one-off and monthly are shown separately and never added
-          together.
-        </p>
         {hasRole(user, "manager") ? <Exports query={exportQuery(sp)} hasFilters={hasActiveFilters(filters)} /> : null}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5" aria-live="polite">
+          <h2 className="text-base font-semibold text-zinc-900">
+            {shown.length} of {rows.length} proposal{rows.length === 1 ? "" : "s"}
+          </h2>
+          <p className="text-xs text-zinc-500">
+            {capped ? `Only the ${REGISTER_LIMIT} most recently updated are searched. ` : ""}One-off and monthly amounts are shown separately and never added
+            together.
+          </p>
+        </div>
 
         {shown.length === 0 ? (
           <p className="px-5 py-6 text-sm text-zinc-500">{rows.length ? "No proposals match these filters." : "No proposals yet."}</p>

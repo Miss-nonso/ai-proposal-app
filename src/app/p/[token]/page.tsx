@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { formatIsoDate } from "@/lib/intake/dates";
 import { openLink, type LinkView } from "@/lib/links/open";
+import { ANSWERED_MESSAGES, DECLINE_REASONS } from "@/lib/links/response";
 
 export const metadata: Metadata = {
   title: "Proposal",
@@ -38,7 +39,88 @@ const REQUESTED: Record<string, string> = {
   already: "A new link has already been requested. The team will be in touch.",
 };
 
-async function LinkContent({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ requested?: string }> }) {
+type Search = { requested?: string; answered?: string };
+
+const field = "mt-1 block w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900";
+
+/** Accept / Decline on an active link (DECISIONS 47). Plain forms: they work without JavaScript. */
+function Answer({ v, token, answered }: { v: LinkView; token: string; answered?: string }) {
+  const msg = answered ? ANSWERED_MESSAGES[answered] : undefined;
+  const r = v.response;
+  return (
+    <section id="answer" aria-labelledby="answer-h" className="rounded-lg border border-zinc-200 p-4">
+      <h2 id="answer-h" className="text-base font-semibold text-zinc-900">
+        Your answer
+      </h2>
+      {msg ? (
+        <p role="status" className={`mt-3 rounded-md px-3 py-2 text-sm ${msg.tone === "ok" ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>
+          {msg.text}
+        </p>
+      ) : null}
+      {r ? (
+        <p className="mt-3 text-sm">
+          You {r.decision === "accepted" ? "accepted" : "declined"} this proposal on {formatIsoDate(r.responded_on)}. To change your answer, please contact{" "}
+          {v.contact_name || "us"}
+          {v.contact_email ? (
+            <>
+              {" "}
+              at{" "}
+              <a className="font-medium text-zinc-900 underline" href={`mailto:${v.contact_email}`}>
+                {v.contact_email}
+              </a>
+            </>
+          ) : null}
+          .
+        </p>
+      ) : (
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <form method="post" action={`/p/${token}/respond`} className="space-y-3 rounded-md bg-emerald-50/60 p-3">
+            <input type="hidden" name="decision" value="accepted" />
+            <h3 className="text-sm font-semibold text-zinc-900">Accept</h3>
+            <label className="block text-sm">
+              Your full name
+              <input name="name" required minLength={2} maxLength={120} autoComplete="name" className={field} />
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="confirm" value="yes" required className="mt-1" />
+              <span>I accept this proposal. I understand a formal agreement will follow.</span>
+            </label>
+            <button type="submit" className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800">
+              Accept the proposal
+            </button>
+          </form>
+          <form method="post" action={`/p/${token}/respond`} className="space-y-3 rounded-md bg-zinc-50 p-3">
+            <input type="hidden" name="decision" value="declined" />
+            <h3 className="text-sm font-semibold text-zinc-900">Decline</h3>
+            <label className="block text-sm">
+              Main reason
+              <select name="reason" required defaultValue="" className={field}>
+                <option value="" disabled>
+                  Choose a reason
+                </option>
+                {DECLINE_REASONS.map((x) => (
+                  <option key={x.value} value={x.value}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Note (optional, needed for “Other”)
+              <textarea name="note" maxLength={500} rows={3} className={field} />
+            </label>
+            <button type="submit" className="rounded-md border border-zinc-400 bg-white px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-100">
+              Decline the proposal
+            </button>
+          </form>
+        </div>
+      )}
+      <p className="mt-3 text-xs text-zinc-500">You can answer once on this link. Accepting isn’t a contract: the team will send a formal agreement.</p>
+    </section>
+  );
+}
+
+async function LinkContent({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Search> }) {
   const [{ token }, sp, h] = await Promise.all([params, searchParams, headers()]);
   const v = await openLink(token, "page", h.get("user-agent"));
   const label = v.reference ? `${v.reference}${v.client_company ? ` · ${v.client_company}` : ""}` : "";
@@ -59,6 +141,7 @@ async function LinkContent({ params, searchParams }: { params: Promise<{ token: 
             </a>
           </p>
           <p className="text-sm">This is the same document that was attached to our email. This link works until {formatIsoDate(v.valid_until!)}.</p>
+          <Answer v={v} token={token} answered={sp.answered} />
           <Contact v={v} />
         </Shell>
       );
@@ -127,7 +210,7 @@ async function LinkContent({ params, searchParams }: { params: Promise<{ token: 
 export default function ProposalLinkPage(props: PageProps<"/p/[token]">) {
   return (
     <Suspense fallback={<main className="mx-auto h-40 w-full max-w-2xl" aria-hidden />}>
-      <LinkContent params={props.params} searchParams={props.searchParams as Promise<{ requested?: string }>} />
+      <LinkContent params={props.params} searchParams={props.searchParams as Promise<Search>} />
     </Suspense>
   );
 }

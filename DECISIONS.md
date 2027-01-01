@@ -52,6 +52,7 @@ Each row has a **proposed default** that the app will be built with until the ow
 | 44 | Emergency stop (one admin switch that blocks sending) | Blocks client emails; staff emails keep working | Deferred; revisit later. Until then test mode's allow-list limits who can receive email | User, 2026-12-31 |
 | 45 | How are backups and the full data export taken? | A local script the owner runs weekly (database + stored files, saved outside the repo) | Local script | User, 2026-12-31 |
 | 46 | Can a proposal be downloaded as PDF or other formats? | The approved PDF is downloadable now ("Download final PDF", logged). Word export is deferred: an editable copy could drift from what was approved | *Proposed* | |
+| 47 | Can the client accept or decline on the private link? | Accept (typed name + tick "I accept; a formal agreement will follow") or Decline (reason from the Lost list, "other" needs a note). One answer per link; to change it the client contacts the salesperson | Agreed. The answer only alerts the salesperson (and admins) and is shown on the proposal; it does **not** set Won / Lost — the salesperson records the outcome | User, 2027-01-01 |
 
 ## Content the owner needs to supply
 
