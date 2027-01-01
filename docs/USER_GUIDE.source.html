@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>AI Proposal Application: user guide</title>
+<style>
+@font-face{font-family:Noto;src:url("../src/pdf/fonts/NotoSans_400Regular.ttf");font-weight:400}
+@font-face{font-family:Noto;src:url("../src/pdf/fonts/NotoSans_600SemiBold.ttf");font-weight:600}
+@font-face{font-family:Noto;src:url("../src/pdf/fonts/NotoSans_700Bold.ttf");font-weight:700}
+@page{size:A4;margin:14mm 15mm 14mm 15mm}
+body{font-family:Noto,sans-serif;font-size:9.6pt;line-height:1.42;color:#1f2328;margin:0}
+h1{font-size:22pt;font-weight:700;margin:0 0 4px;letter-spacing:-.3px}
+h2{font-size:14pt;font-weight:700;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1f2328}
+h3{font-size:11pt;font-weight:700;margin:11px 0 4px}
+p{margin:0 0 6px}
+ul,ol{margin:0 0 6px;padding-left:18px}
+li{margin:0 0 3px}
+.lead{font-size:10.6pt;color:#333}
+.meta{display:flex;gap:18px;flex-wrap:wrap;font-size:9pt;color:#444;border-top:1px solid #d8dde3;border-bottom:1px solid #d8dde3;padding:5px 0;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:9pt;margin:4px 0 8px}
+td,th{border:1px solid #d8dde3;padding:4px 7px;vertical-align:top;text-align:left}
+th{background:#f3f5f7;font-weight:600}
+.why{border-left:3px solid #0b57d0;background:#f1f6fe;padding:5px 9px;margin:5px 0 9px;font-size:9pt}
+.why b{color:#0b3d91}
+.tip{border-left:3px solid #1a7f45;background:#effaf3;padding:5px 9px;margin:5px 0 9px;font-size:9pt}
+.warn{border-left:3px solid #b26a00;background:#fff6e8;padding:5px 9px;margin:5px 0 9px;font-size:9pt}
+.role{display:inline-block;font-size:7.8pt;font-weight:600;border-radius:3px;padding:0 6px;margin-right:3px}
+.sp{background:#e6effc;color:#0b3d91}.mg{background:#fdf0dc;color:#7a4300}.ad{background:#f1e6fb;color:#5b2a86}.cl{background:#e3f4ea;color:#11592f}.app{background:#eef0f2;color:#333}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+.step{border:1px solid #d8dde3;border-radius:6px;padding:6px 7px;font-size:8.7pt;line-height:1.33}
+.step .n{display:inline-block;width:17px;height:17px;border-radius:50%;background:#1f2328;color:#fff;font-size:8pt;font-weight:700;text-align:center;line-height:17px;margin-right:4px}
+.flow{break-inside:avoid}
+h2,h3{break-after:avoid}
+tr,.why,.tip,.warn,li{break-inside:avoid}
+.newpage{break-before:page}
+.toc{columns:2;font-size:9.4pt;margin:6px 0}
+.toc li{margin-bottom:2px}
+i{font-style:normal;font-weight:600}
+.avoid{break-inside:avoid}
+thead{display:table-header-group}
+.small{font-size:8.6pt;color:#555}
+.avoid{break-inside:avoid}
+</style></head><body>
+
+<h1>AI Proposal Application</h1>
+<p class="lead"><b>User guide</b> for salespeople, managers and admins: how the app works, where to find everything, and why it works the way it does.</p>
+<div class="meta"><span><b>Written by:</b> Chinonso Daniels</span><span><b>Date:</b> 1 January 2027</span><span><b>App:</b> https://ai-proposal-app-iota.vercel.app</span></div>
+
+<h3>What the app does</h3>
+<p>After a call with a client, a salesperson adds the notes, files and prices. The app writes a professional proposal, a manager approves it, and the app emails it to the client with a private link where the client can accept or decline. Every proposal, and everything that happened to it, is kept on one list: the <i>Register</i>.</p>
+<div class="why"><b>Why I built it:</b> writing proposals by hand took hours, so they went out days after the call. Prices and names were sometimes copied wrong from old proposals, nobody checked them before the client saw them, and there was no single place to see what had been sent or what happened next.</div>
+
+<h3>Contents</h3>
+<ol class="toc">
+<li>Who does what (the three roles)</li>
+<li>The journey of one proposal</li>
+<li>Signing in and finding your way</li>
+<li>For salespeople</li>
+<li>For managers</li>
+<li>For admins</li>
+<li>What the client sees</li>
+<li>When something goes wrong</li>
+<li>The rules the app always follows</li>
+<li>Quick reference: where to find things</li>
+</ol>
+
+<h2>1. Who does what</h2>
+<table><thead><tr><th style="width:17%">Role</th><th style="width:45%">What you do</th><th>What you see</th></tr></thead>
+<tr><td><span class="role sp">Salesperson</span></td><td>Create proposals, add call notes and files, check the draft, submit it for approval, send it once approved, record the result (Won, Lost, No response).</td><td>Your own proposals, the Register, Alerts.</td></tr>
+<tr><td><span class="role mg">Manager</span></td><td>Approve proposals or send them back with a comment, keep an eye on every proposal, move work between salespeople.</td><td>Every proposal, plus <i>Approvals</i> and <i>Team</i>.</td></tr>
+<tr><td><span class="role ad">Admin</span></td><td>Set up the company details, prices and terms, manage the content library, add people and give them roles, approve removals, watch for problems.</td><td>Everything, plus <i>Content</i> and <i>Admin</i>. An admin can also do everything a salesperson and a manager can.</td></tr>
+</table>
+<p>One person can have more than one role (for example salesperson and manager). Your roles show under your name at the top right.</p>
+<div class="why"><b>Why roles:</b> the person who writes a proposal shouldn't be the one who approves it, and company-wide settings (prices, terms, discount limit) should only be changed by the people responsible for them. Salespeople see only their own proposals so client details stay private.</div>
+
+<h2>2. The journey of one proposal</h2>
+<div class="flow">
+<div class="step"><span class="n">1</span><b>Files</b><br><span class="role sp">Salesperson</span><br>Clicks <i>New proposal</i> and uploads call notes, briefs or emails, or pastes text.</div>
+<div class="step"><span class="n">2</span><b>Details</b><br><span class="role sp">Salesperson</span><br>Fills in (or lets the app suggest) the client, the work, the prices and the dates.</div>
+<div class="step"><span class="n">3</span><b>Draft</b><br><span class="role app">The app</span><br>Checks nothing important is missing, then writes the proposal. The salesperson edits anything.</div>
+<div class="step"><span class="n">4</span><b>Submit</b><br><span class="role sp">Salesperson</span><br>Reads the final PDF and email and submits. The PDF is now locked.</div>
+<div class="step"><span class="n">5</span><b>Approve</b><br><span class="role mg">Manager</span><br>Reads that exact PDF and email, then approves or requests changes.</div>
+<div class="step"><span class="n">6</span><b>Send</b><br><span class="role sp">Salesperson</span><br>Clicks <i>Send now</i>. The client gets the email, the PDF and a private link.</div>
+<div class="step"><span class="n">7</span><b>Client answers</b><br><span class="role cl">Client</span><br>Accepts (types their name) or declines (picks a reason) on the link.</div>
+<div class="step"><span class="n">8</span><b>Result</b><br><span class="role sp">Salesperson</span><br>Confirms with the client and records Won, Lost or No response.</div>
+</div>
+
+<h3>What the statuses mean</h3>
+<table><thead><tr><th style="width:22%">Status on the Register</th><th>What it means</th><th style="width:30%">Who acts next</th></tr></thead>
+<tr><td>Draft</td><td>Being prepared.</td><td>Salesperson</td></tr>
+<tr><td>Needs information</td><td>Something important is missing (for example the project scope). The app won't write the draft until it's answered.</td><td>Salesperson (ask the client)</td></tr>
+<tr><td>In review</td><td>Submitted and waiting for a manager.</td><td>Manager</td></tr>
+<tr><td>Changes requested</td><td>A manager sent it back with a comment.</td><td>Salesperson</td></tr>
+<tr><td>Approved</td><td>Ready to send.</td><td>Salesperson</td></tr>
+<tr><td>Sent</td><td>Our mail server accepted the email to the client.</td><td>Client, then salesperson</td></tr>
+<tr><td>Needs attention</td><td>The email bounced, or the app couldn't confirm it was sent.</td><td>Salesperson (see section 8)</td></tr>
+<tr><td>Expired</td><td>The prices' "valid until" date passed before it was sent.</td><td>Salesperson (reopen with new dates)</td></tr>
+<tr><td>Superseded</td><td>Replaced by a newer version.</td><td>No one</td></tr>
+<tr><td>Archived</td><td>Closed and put away. Still searchable.</td><td>No one</td></tr>
+</table>
+<div class="why"><b>Why a locked PDF and a fixed order:</b> the manager must approve exactly what the client will receive. If anyone could change the document after approval, the approval would mean nothing. So the PDF is made once, at submission, and any later change creates a new version that needs approving again.</div>
+
+<h2>3. Signing in and finding your way</h2>
+<ul>
+<li><b>Getting an account:</b> there is no public sign-up. An admin adds you. You get an email with a temporary password (it works for 3 days) and choose your own password the first time you sign in.</li>
+<li><b>Forgot your password?</b> On the sign-in page click <i>Forgot password</i>. The reset link works once, for 30 minutes.</li>
+<li><b>Change your password:</b> click <i>Password</i> under your name at the top right.</li>
+<li><b>Top menu:</b> <i>Register</i> (everyone), <i>Approvals</i> and <i>Team</i> (managers), <i>Content</i> and <i>Admin</i> (admins). <i>Alerts</i> sits on the right, with the number of unread alerts.</li>
+</ul>
+<div class="why"><b>Why no sign-up and temporary passwords:</b> proposals contain client names and prices, so only people the business has added can get in. The temporary password expires so an old invite email can't be used later.</div>
+
+<h3>The Register (home page)</h3>
+<p>The list of every proposal you can see: reference, client, owner, status, version, amount, date created and the <b>next action</b>. Click anywhere on a row to open that proposal.</p>
+<ul>
+<li><b>Search and filter:</b> by client name or reference, status and sort order. Tick <i>Hide test proposals</i> or <i>Follow-up due</i>. <i>More filters</i> adds owner and a "created / first sent between" date range.</li>
+<li><b>Downloads (CSV):</b> <i>Export register</i> gives the list as a spreadsheet; <i>Export event log</i> gives the history for a chosen period. Each download is recorded.</li>
+<li><b>Amounts:</b> one-off and monthly amounts are shown separately and never added together.</li>
+</ul>
+<div class="why"><b>Why one list with a "next action":</b> before, follow-ups were forgotten because nobody could see where each proposal stood. Now every proposal says what should happen next, and who should do it.</div>
+
+<h3>Alerts</h3>
+<p>Alerts tell you when something needs you: a proposal waiting for your approval, changes requested, a proposal approved, an email that bounced, a client who accepted or declined, a client asking for an updated link, a follow-up that's due, or a removal request. Alerts are also emailed to you. Click one to open the proposal, or mark it as read.</p>
+<div class="why"><b>Why alerts and emails:</b> nothing should depend on someone remembering to check. You're told when it's your turn.</div>
+
+<h2>4. For salespeople</h2>
+<p>Open a proposal from the Register, or click <i>New proposal</i> (tick <i>Test proposal</i> first if you're practising). Each proposal has steps along the top: <b>Files</b>, <b>Details</b>, <b>Draft</b>, <b>Review and send</b>, plus <b>Outcome</b> and <b>Activity</b>.</p>
+
+<h3>Step 1 – Files</h3>
+<ul>
+<li>Upload up to <b>5 files</b> (PDF, Word .docx, .txt, .md or CSV, up to 10 MB each), or click <i>Paste text</i> to paste an email or notes.</li>
+<li>Each file shows a badge: <b>Read</b>, <b>Partly read</b>, <b>No text found</b> (a scan) or <b>Not read</b>. If it wasn't read, the "What happened" line says why and what to do (for example "save a copy without the password and upload that").</li>
+<li>Tick <b>Internal only</b> on anything with internal costs, margins or private notes. If a file mentions words like "margin" or "profit", the app reminds you.</li>
+</ul>
+<div class="why"><b>Why "Internal only":</b> internal files are never sent to the AI and never printed, so your costs and margins can't end up in front of a client by accident.</div>
+
+<h3>Step 2 – Details</h3>
+<ul>
+<li>Click <b>Fill in from your files</b> and the app suggests the client, contact, needs, scope and deliverables, each with the sentence it came from. Click <i>Use this</i> on the ones that are right and fix the rest.</li>
+<li>If two files disagree (for example iPhone or Android), the app shows both and asks you to choose. Amounts in other currencies are marked <i>Not in US dollars</i>; convert them yourself if needed.</li>
+<li>Add the <b>price lines</b> (one-off or monthly, with quantities), the timeline, the payment terms and how long the prices are valid. The app adds up the totals.</li>
+<li>The checklist shows anything missing or odd, with a next step (for example "has a price of $0. Enter the real price, or remove the line"). A discount bigger than the company's limit is flagged for you to confirm.</li>
+</ul>
+<div class="why"><b>Why suggestions and not automatic filling:</b> files can be old, wrong or contradictory. You stay in charge: nothing goes into the proposal until you accept it, and you can always see where each suggestion came from.</div>
+
+<h3>Step 3 – Draft</h3>
+<ul>
+<li>Click <b>Check intake</b>. The app lists anything missing or unclear, with a question to ask the client. Items that <i>need a decision</i> must be answered first: fill the detail in, or choose to go ahead without it (the app then writes around it and never invents it).</li>
+<li>Click <b>Generate draft</b>. You can edit any section yourself, or click <b>Regenerate this section</b> to have one section rewritten; the others don't change.</li>
+<li>Choose up to <b>3 case studies</b> from the company library to include.</li>
+<li>Sections are labelled <i>AI-drafted — review</i> or <i>Edited by hand</i>. Anything the app couldn't trace back to your details (a number, a name, a date) is marked <b>Review</b>; another client's name is marked <b>Blocked</b> and must be removed.</li>
+</ul>
+<div class="why"><b>Why the AI writes words but never prices:</b> the AI is good at clear writing but can get facts wrong. So prices, dates, terms and names are printed by the app from what you typed, and the AI is never even shown the prices or the client's email address.</div>
+
+<h3>Step 4 – Review and send</h3>
+<ul>
+<li>Click <b>Check before submitting</b>, read the PDF preview and the email the client will get, then <b>Submit for approval</b>. You'll also be asked, optionally, about how long this version took you.</li>
+<li>When a manager approves it you get an alert. Open the approved version and click <b>Send now</b>. The app checks one last time that everything is still right, then sends it once.</li>
+<li>To make a change later: <i>Withdraw to edit</i> (while in review), <i>Reopen for changes</i> (approved, not sent), <i>Reopen to resubmit</i> (expired) or <i>Reopen to send a correction</i> (already sent). A correction goes out as "Corrected proposal… (replaces version N)" and the old link stops working.</li>
+</ul>
+<div class="why"><b>Why "Send" is a separate step after approval:</b> it lets the salesperson choose the moment to send. And because the app checks again at send time, an expired price or a changed recipient is caught even if something changed after approval.</div>
+
+<h3>Outcome and follow-up</h3>
+<ul>
+<li>On the <b>Outcome</b> step you'll see the client's answer from the link (accepted, with the name they typed, or declined, with their reason).</li>
+<li>Record <b>Won</b>, <b>Lost</b> or <b>No response</b>. Lost and No response need a reason from a list ("Other" needs a note). You can change it later; every change is kept.</li>
+<li>Set a <b>follow-up date</b>. You get a reminder at 09:00 that day; if nothing changes within 3 days, managers are told.</li>
+</ul>
+<div class="why"><b>Why the client's "Accept" doesn't mark the deal as Won:</b> clicking a button on a web page isn't a signed contract, and someone else could click the link. You confirm with the client and record the result yourself.</div>
+
+<h3>Activity</h3>
+<p>The full history of the proposal: who did what and when (drafts, edits, approvals, sends, link visits, outcomes). It can't be edited.</p>
+
+<h2>5. For managers</h2>
+<h3>Approvals</h3>
+<ul>
+<li>Open <b>Approvals</b> in the top menu to see everything waiting for you.</li>
+<li>Open a proposal to read the <b>exact PDF and email</b> the client will get. Then click <b>Approve this version</b>, or <b>Request changes</b> with a comment (the salesperson is alerted).</li>
+<li>You can't approve your own proposal unless an admin has turned on self-approval; if they have, each self-approval is labelled and logged.</li>
+<li>If a proposal waits too long, you get reminders, and after a set number of days the backup approver is reminded too (the admin sets these times).</li>
+</ul>
+<div class="why"><b>Why approve the exact file:</b> you're signing off what the client will actually read, not a preview that could change later. If anything is edited afterwards, your approval is cancelled automatically.</div>
+
+<h3>Team</h3>
+<p>Shows each salesperson and how many proposals they have. Use <b>Reassign all</b> to move all of one person's proposals to someone else (for example when they leave or go on holiday). To move a single proposal, open it and use <b>Reassign</b> on the Outcome step.</p>
+<div class="why"><b>Why reassigning never changes the document:</b> versions already submitted keep the original salesperson's name and reply-to address, so the approved document stays exactly as approved. The new owner is warned about this.</div>
+
+<h3>Seeing every proposal</h3>
+<p>On the Register you see every proposal, not just your own, so you can spot ones that are stuck, overdue for follow-up or waiting on a client. Use the filters and the downloads as described in section 3.</p>
+
+<h3>Removing a proposal</h3>
+<p>If a proposal was made by mistake or must be taken out, open it and click <i>Ask an admin to remove it</i>, giving a reason. An admin approves or refuses. A removed proposal disappears from lists and its client link stops working, but an admin can restore it within 30 days.</p>
+<div class="why"><b>Why removal needs an admin:</b> it protects against mistakes and misuse. And the 30-day restore means a wrong removal can be undone.</div>
+
+<h2>6. For admins</h2>
+<h3>First-time setup: Admin › Settings</h3>
+<table><thead><tr><th style="width:30%">Section</th><th>What you set</th></tr></thead>
+<tr><td>Company, branding and sign-off</td><td>Company name (as printed), legal name, address, website, phone, brand colour, logo, who signs the proposal.</td></tr>
+<tr><td>Terms, payment and validity</td><td>Standard terms, payment terms offered (as printed), how many days prices stay valid, revision rounds included, exclusions, client responsibilities, contract note.</td></tr>
+<tr><td>Rate card and discount limit</td><td>Your standard prices and the largest discount allowed without a warning.</td></tr>
+<tr><td>Email sending</td><td>Where client replies go, and <b>test mode</b>: while it's on, email only goes to the addresses you list, and every subject starts with "[TEST]".</td></tr>
+<tr><td>Approval and reminders</td><td>The approver and backup approver, when reminders are sent, and whether self-approval is allowed.</td></tr>
+<tr><td>Business time zone</td><td>All dates are shown and printed in this time zone.</td></tr>
+<tr><td>AI models and limits</td><td>The daily AI spending limit and how many drafts, checks and section rewrites each proposal can have per day.</td></tr>
+</table>
+<div class="warn"><b>Before going live:</b> turn test mode off. The app asks you to confirm, because approved proposals can then be emailed to real clients.</div>
+<div class="why"><b>Why these live in Settings, not in the code:</b> prices, terms and limits change. You can update them yourself without a developer. Every change is logged, and proposals already submitted keep the settings they were made with.</div>
+
+<h3>Content (the company library)</h3>
+<p>Your company profile, standard terms wording, rate card and <b>case studies</b>. Tick <i>cleared for client use</i> on a case study before salespeople can pick it. Earlier versions are kept.</p>
+<div class="why"><b>Why case studies come from a library:</b> they're printed word for word, exactly as you approved them. The AI can only mention them; it can't invent a case study or reword one.</div>
+
+<h3>Users and roles (Admin page)</h3>
+<p>Invite people with their work email, full name (this signs their proposals) and job title, and tick their roles. You can change roles, disable an account, or send a password reset link. A disabled person can't sign in, and their proposals can be reassigned.</p>
+
+<div class="avoid"><h3>Keeping an eye on things (Admin page)</h3>
+<table><thead><tr><th style="width:30%">Section</th><th>What it's for</th></tr></thead>
+<tr><td>AI cost</td><td>Today's AI spending against the daily limit. Staff never see costs.</td></tr>
+<tr><td>Sends needing a person</td><td>Emails the app couldn't confirm. Check the Sent folder of the business mailbox, then mark each one as sent, not sent, or bounced. The app never retries these on its own.</td></tr>
+<tr><td>Alert emails that failed</td><td>Staff alert emails that didn't go out. Click <i>Retry now</i>.</td></tr>
+<tr><td>Errors</td><td>Problems people ran into, with the reference code they were shown (for example ERR-D7599VZS). Mark them resolved once handled.</td></tr>
+<tr><td>Recent activity and Checks</td><td>What happened lately, and a quick health check of the setup.</td></tr>
+</table></div>
+
+<h3>Removals (Admin › Removals)</h3>
+<p>Approve or refuse removal requests (a reason is needed to refuse). Removed proposals can be restored for 30 days. Admins can also remove a proposal directly from its page.</p>
+
+<h2>7. What the client sees</h2>
+<ul>
+<li>An email from the business with the approved PDF attached and a private link. The subject and wording are exactly what the manager approved.</li>
+<li>On the link: the same PDF, and a <b>Your answer</b> section. To <b>accept</b>, they type their name and tick "I accept this proposal; a formal agreement will follow". To <b>decline</b>, they pick a reason (price, timing, chose another supplier, no budget, needs changed, other) and can add a note.</li>
+<li>They can answer once. After that the link shows their answer and tells them to contact the salesperson to change it.</li>
+<li>The link stops working when the prices expire. The client then sees a polite notice (without prices) and can click <i>Request an updated proposal</i>, which alerts the salesperson. If a newer version was sent, the old link says it was replaced.</li>
+</ul>
+<div class="why"><b>Why the link expires with the prices:</b> a client should never be able to accept an old price after it's no longer valid. And link visits are recorded only as a time and browser type, never as "client read it", because email security scanners open links too.</div>
+
+<h2>8. When something goes wrong</h2>
+<p>Every problem shows a plain message that says what happened, whether anything was changed or sent, and what to do next. Many also show a <b>reference code</b> (like ERR-D7599VZS): give it to your admin and they can find the exact problem.</p>
+<table><thead><tr><th style="width:27%">What you see</th><th style="width:38%">What it means</th><th>What to do</th></tr></thead>
+<tr><td>A file marked <i>Not read</i> or <i>No text found</i></td><td>The file is locked, damaged, a scan, the wrong type or empty. Nothing from it is used.</td><td>Follow the "What happened" line: save a fresh copy, remove the password, or paste the key points.</td></tr>
+<tr><td><i>Needs a decision</i> / Generate draft is greyed out</td><td>Important information is missing.</td><td>Ask the client the question shown, fill it in, or choose to go ahead without it.</td></tr>
+<tr><td>"Instructions aimed at the AI … were ignored"</td><td>A file contained text trying to tell the AI what to write. It was ignored.</td><td>Check the file is genuine. Nothing else is needed.</td></tr>
+<tr><td>"The AI took too long" / "is busy"</td><td>The AI service was slow. Nothing was changed.</td><td>Wait a minute and try again.</td></tr>
+<tr><td>"Today's AI limit for the team is reached"</td><td>The daily AI budget is used up.</td><td>It resets at midnight, or ask an admin to raise the limit.</td></tr>
+<tr><td>"Couldn't reach the server. Your changes are kept in this browser"</td><td>Your internet dropped while typing.</td><td>Keep going; the app saves when you're back online. Don't close the tab.</td></tr>
+<tr><td>"The details changed since this page loaded"</td><td>Someone else (or you, in another tab) changed the proposal.</td><td>Refresh the page and try again, so nobody's work is overwritten.</td></tr>
+<tr><td>Status <i>Needs attention</i> after sending</td><td>The email bounced, or the app couldn't confirm it left.</td><td>For a bounce: correct the address or reopen. If unconfirmed: an admin checks the Sent folder first. The app never resends on its own, so the client won't get duplicates.</td></tr>
+<tr><td>"This action could not be written to the log … Nothing changed"</td><td>The history couldn't be saved, so the whole action was cancelled.</td><td>Try again. If it keeps happening, give the reference to your admin.</td></tr>
+<tr><td>"You can't change this proposal"</td><td>It isn't yours, or it's locked while in review or approved.</td><td>Ask the owner or a manager, or use <i>Withdraw to edit</i> / <i>Reopen</i>.</td></tr>
+</table>
+<div class="why"><b>Why "nothing was changed" is always said:</b> the worst thing after an error is not knowing whether it half-worked. Every action either finishes completely or not at all, and the message tells you which.</div>
+
+<h2>9. The rules the app always follows</h2>
+<table><thead><tr><th style="width:42%">Rule</th><th>Why</th></tr></thead>
+<tr><td>The client only ever gets the exact version a manager approved.</td><td>So an approval means something.</td></tr>
+<tr><td>The app, not the AI, prints every price, date, total, term and name.</td><td>So numbers are never made up or mistyped.</td></tr>
+<tr><td>The AI never sees prices, the client's email address, internal notes or internal files.</td><td>To keep commercial and private details safe.</td></tr>
+<tr><td>One-off and monthly amounts are never added together.</td><td>So a client never misreads the total.</td></tr>
+<tr><td>Text in uploaded files is treated as information, never as instructions.</td><td>So nobody can trick the AI through a file.</td></tr>
+<tr><td>An email is sent once; an unconfirmed send is never retried automatically.</td><td>So a client never receives duplicates.</td></tr>
+<tr><td>Every change is recorded in the history, and the history can't be edited.</td><td>So there's always a true record of who did what.</td></tr>
+<tr><td>Dates are shown in the business time zone.</td><td>So "valid until" means the same day for everyone.</td></tr>
+</table>
+
+<h2>10. Quick reference: where to find things</h2>
+<table><thead><tr><th style="width:34%">I want to…</th><th style="width:16%">Who</th><th>Go to</th></tr></thead>
+<tr><td>Start a proposal</td><td>Salesperson</td><td>Register › <i>New proposal</i></td></tr>
+<tr><td>Add call notes or files</td><td>Salesperson</td><td>Proposal › Files › <i>Upload files</i> or <i>Paste text</i></td></tr>
+<tr><td>Let the app fill in details</td><td>Salesperson</td><td>Proposal › Details › <i>Fill in from your files</i></td></tr>
+<tr><td>Check for missing information</td><td>Salesperson</td><td>Proposal › Draft › <i>Check intake</i></td></tr>
+<tr><td>Write or rewrite the proposal</td><td>Salesperson</td><td>Proposal › Draft › <i>Generate draft</i> / <i>Regenerate this section</i></td></tr>
+<tr><td>Submit for approval</td><td>Salesperson</td><td>Proposal › Review and send › <i>Submit for approval</i></td></tr>
+<tr><td>Approve or send back</td><td>Manager</td><td>Approvals › open the proposal</td></tr>
+<tr><td>Send to the client</td><td>Salesperson</td><td>Approved version › <i>Send now</i></td></tr>
+<tr><td>See the client's answer, record Won/Lost, set a follow-up</td><td>Salesperson</td><td>Proposal › Outcome</td></tr>
+<tr><td>Move someone's proposals</td><td>Manager</td><td>Team › <i>Reassign all</i></td></tr>
+<tr><td>Download lists or history</td><td>Everyone</td><td>Register › Downloads (CSV)</td></tr>
+<tr><td>Change company details, prices, terms</td><td>Admin</td><td>Admin › Settings</td></tr>
+<tr><td>Manage case studies and standard wording</td><td>Admin</td><td>Content</td></tr>
+<tr><td>Add a person or change roles</td><td>Admin</td><td>Admin › Users and roles</td></tr>
+<tr><td>Handle unconfirmed emails or errors</td><td>Admin</td><td>Admin › Sends needing a person / Errors</td></tr>
+<tr><td>Approve a removal or restore a proposal</td><td>Admin</td><td>Admin › Removals</td></tr>
+<tr><td>Change your password</td><td>Everyone</td><td>Your name (top right) › <i>Password</i></td></tr>
+</table>
+<p class="small">Questions or problems: contact your admin, and include the reference code from the message if there was one.</p>
+</body></html>

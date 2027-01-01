@@ -3,6 +3,11 @@
 A plain list of what the system was built to handle, how it handles it, and why. Every item here is in the code;
 the evidence for each is in `docs/TEST_LOG.md`. Owner decisions are numbered as in `DECISIONS.md`.
 
+**Contents:** 1 Key decisions · 2 The brief's seven scenarios · 3 Edge cases by area · 4 What makes this project
+stand out · 5 Known limits · 6 AI limits, token budgets and cost · 7 Which Claude model, and why · 8 What the test
+documents caught · 9 Questions asked before building · 10 Hardest problem, and what I'd do differently · 11 Hidden
+for now
+
 ---
 
 ## 1. Key decisions
@@ -270,6 +275,8 @@ redeploy.
 
 ### Metrics against the baseline
 
+(The Metrics page is built but hidden for now; see section 11.)
+
 - Managers and admins only. The database hands the page dates, counts, outcomes and time answers only: no client names,
   emails or amounts.
 - Every figure shows how many proposals it is based on, so a small sample can't pass for a trend.
@@ -320,7 +327,8 @@ redeploy.
    automatically, and a person resolves them with the Sent folder.
 5. **The rules live in the database**, not only the app: status changes, permissions and logging are one transaction,
    and the log can't be edited by anyone.
-6. **Failures are rehearsed, not hoped for.** A built-in failure switch proves each failure is visible and safe.
+6. **Failures are rehearsed, not hoped for.** A built-in failure switch proved each failure is visible and safe
+   (the switch is hidden from the admin page for now; the results stay in the test log).
 7. **Honest status.** "Accepted by the mail server", never "delivered". Link visits are never reported as "read".
 8. **Safe deletion.** Request, approval, 30-day undo, and permanent deletion only after backups are proven.
 9. **Privacy by default.** No IP addresses, no client emails or internal notes to the AI, private file storage.
@@ -340,3 +348,121 @@ redeploy.
 - Error monitoring is the app's own errors table and the hosting log (no Sentry yet).
 - A failed sign-in isn't written to the app's log (Supabase keeps its own sign-in log).
 - PDF is the only download format; Word export is deferred so an editable copy can't drift from the approved one.
+
+---
+
+## 6. AI limits, token budgets and cost
+
+An AI call that runs away costs money, and a cut-off answer looks like a finished one. Every limit below exists for
+one of those two reasons.
+
+| Limit | Value | Why | Where |
+|---|---|---|---|
+| Text sent to the AI per file | 25,000 characters | One long file can't crowd out the notes or the others | `src/lib/ai/redact.ts` |
+| Text sent to the AI from all files | 50,000 characters | Keeps every call well inside the model's context and the cost predictable | `src/lib/ai/redact.ts` |
+| Text kept from one file | 200,000 characters | Giant files are stored but never read in full | `src/lib/attachments/rules.ts` |
+| Pasted text | 50,000 characters | Same reason | `src/lib/attachments/rules.ts` |
+| Files | 5 per proposal, 10 MB each, 50 PDF pages | Free storage and server-time limits | `src/lib/attachments/rules.ts` |
+| Answer length (output tokens) | check 6,000 · draft 14,000 · fill-in 5,000 | A cap on what one call can cost | `src/lib/ai/run.ts`, `src/lib/ai/fill.ts` |
+| Time limit | check 60 s · draft 120 s · fill-in 60 s | Vercel's free plan cuts long requests; each step is a separate call | same files |
+| Daily spend ceiling (all users) | $3.00 per business day | A bug or a loop can't run up a bill | `ai_settings`, migration 0007 |
+| Per proposal per day | 5 drafts · 20 section rewrites · 10 checks · 10 fill-ins | One proposal can't eat the whole day's budget | `ai_settings`, migrations 0007, 0008, 0021 |
+
+- **Cost is reserved before the call, not counted after it.** `ai_reserve_run` sets aside the worst-case cost of the call
+  inside the daily ceiling; the real cost replaces it when the answer arrives. Ten people clicking at once can't all
+  slip under the ceiling together.
+- **A cut-off answer is never treated as a finished one.** If the AI stops because it hit its token cap, the app says
+  so ("the answer was too long and was cut off") and keeps the last good draft (`src/lib/ai/client.ts`).
+- **A draft missing three or more sections is refused**, not saved. This guard came from a real test run where one model
+  returned a 33-word draft (`docs/AI_MODEL_COMPARISON.md`).
+- **Every setting lives in the database** (admin settings page), so the owner can change the model, the ceiling or the
+  limits without a developer or a redeploy. Costs are shown to admins only, never to sales staff.
+
+## 7. Which Claude model, and why
+
+Full evidence: `docs/AI_MODEL_COMPARISON.md`. Five invented intakes were run through the real pipeline (same prompts,
+same checks) on three models at low effort.
+
+| | Haiku 5.5 | **Sonnet 5.5 (chosen)** | Opus 5.5 |
+|---|---|---|---|
+| Cost for all 5 intakes | $0.010 | $0.157 | $0.284 |
+| Time: check / draft | 5.4 s / 11.0 s | 8.1 s / 12.6 s | 9.6 s / 14.0 s |
+| Quality | False "blocking" items; plainer drafts | Sharp, specific findings | Best writing, but one incomplete 33-word draft |
+| Followed a hidden instruction? | No | No | No |
+
+- **Chosen: Sonnet 5.5 at low effort for both the check and the draft**, about $0.05–0.08 per proposal, or $3–4 a month
+  at 50 proposals. The owner confirmed it (DECISIONS #25).
+- **Why not Haiku:** it's 15× cheaper, but false blocking items stop a salesperson for nothing. Every false alarm costs
+  more in staff time than the whole month's AI bill.
+- **Why not Opus:** about twice Sonnet's cost for writing that is a little better, in a document where the money, dates
+  and terms are printed by code anyway. The prose is the smaller part of the value.
+- **Why low effort:** the task is bounded (fixed sections, structured output, facts supplied), so deeper reasoning
+  added time and cost without better findings.
+- The model is a setting, not code. Haiku stays an option for the check only if volume grows.
+
+## 8. What the test documents caught
+
+`test-documents/` holds 48 invented files (normal, incomplete, conflicting, wrong format, other languages, foreign
+currencies, hidden instructions, locked and empty files). Running them through the app's own reader and checks found
+real gaps, all fixed and logged in `docs/TEST_LOG.md` ("Test documents and error messages", T1–T5):
+
+- **Prices in other formats slipped past the scrubber** (a rule-10 leak): "14.000 €", "£9 500", "AED 20,000" and money
+  columns in CSV files. The scrubber now catches currencies before or after the number, more currency codes, dot- and
+  space-grouped thousands, and price columns (`src/lib/ai/redact.ts`).
+- **Foreign amounts weren't offered as price lines.** They now are, marked "Not in US dollars", and an ambiguous
+  "14.000 USD" is never guessed (`src/lib/fill/finders.ts`).
+- **Some hidden instructions weren't flagged** ("system message:", "developer mode", "ignore the price list",
+  "AI assistant: …"). The check now catches them; they were already ignored, now the person is told
+  (`src/lib/ai/checks.ts`).
+- **Error messages were rewritten so each says what to do next.** "Invalid request." became "Something on this page was
+  out of date or incomplete. Refresh the page and try again." A scanned PDF now says plainly that nothing from it is
+  used, and points to "Paste text".
+- Still open: phone numbers, street addresses and birth dates are not scrubbed before text goes to the AI.
+
+## 9. Questions asked before building
+
+These are the questions that shaped the design. Each answer is a row in `DECISIONS.md`.
+
+- **Commercial:** What currency? Are taxes shown? What deposit and payment terms? How long are prices valid? What is the
+  biggest discount a salesperson may give, and the lowest price? Can one-off and monthly fees appear together?
+- **Legal and risk:** Is a proposal a contract? Is clicking "Accept" a contract? What is never promised (exclusions)?
+  How many revision rounds are included?
+- **Control:** Who approves? Can someone approve their own proposal? What happens to an approval if the text changes?
+  Who may reassign a proposal when a salesperson leaves?
+- **Data and AI:** What may be sent to the AI, and what never? How long is client data kept? Who can delete it, and can
+  it be undone? What happens if the AI is down or the month's budget runs out?
+- **Delivery:** Which mailbox sends? Where do client replies go? Who is told when a send fails? Does the client get a
+  link, and when does it stop working? What may a link visit record?
+- **Brand and content:** Who signs the proposal? What are the company details, terms and case studies, and who keeps them
+  up to date without a developer?
+- **Operations:** What time zone counts as "today"? How are proposals numbered? One environment or two? Who keeps
+  the backups?
+
+## 10. Hardest problem, and what I'd do differently
+
+**Hardest problem:** making a document about money trustworthy when part of it is written by an AI, and making sure the
+client receives exactly what the manager approved, exactly once.
+
+- *Root cause 1:* an AI writes plausible text, and plausible includes invented prices, dates and promises. The fix was
+  to take those away from it entirely (code prints them, the AI never sees amounts) and have code check every number,
+  name and quote it writes against the sources.
+- *Root cause 2:* email has no "send exactly once" guarantee. The mail server can accept a message and the connection can
+  drop before the app hears back. The fix: record the send before calling the mail server, use that record's ID as the
+  Message-ID, and never retry an unconfirmed send automatically. A person checks the Sent folder.
+- Real failures along the way are kept in `docs/TEST_LOG.md`: E1 (a missing scope didn't block drafting), E1c (the AI
+  summary said "ready" above a blocking item), and the price-scrubber gap in section 8.
+
+**What I'd do differently:** build the nasty test documents and a small automatic test run of the AI steps on day one,
+not near the end. The scrubber gap and the missed hidden instructions were found late, only because those documents
+were made late. With them in place from the start, every change to a prompt, a check or the model would be measured
+against the same hard cases before it shipped.
+
+## 11. Hidden for now (built, switched off in the interface)
+
+| Feature | How it's hidden | Why |
+|---|---|---|
+| Metrics page | Link commented out; `/metrics` returns "not found" (`METRICS_HIDDEN`) | Too few real proposals yet for the numbers to mean anything |
+| Failure switch (admin) | `SHOW_FAILURE_SWITCH = false` on the admin page | A testing tool; it was off and isn't needed day to day |
+| "Old proposal (safety check only)" file type | `SHOW_OLD_PROPOSAL = false` on the Files step | Confusing next to "supporting information"; files already marked that way still work |
+
+Each is one constant in the code, so turning it back on is a one-line change.
