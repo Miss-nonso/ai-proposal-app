@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
     "/**": ["./src/pdf/fonts/**/*"],
   },
   poweredByHeader: false,
+  // Alert emails sent before 5465a22 (2026-12-31) linked to /login/proposals/… and /login/alerts because
+  // APP_BASE_URL ended in /login. Those emails stay in inboxes, so send their links to the right pages.
+  // Only these two paths: /login, /login/forgot and /login/reset/… are real pages and are untouched.
+  redirects() {
+    return [
+      { source: "/login/proposals/:path*", destination: "/proposals/:path*", permanent: false },
+      { source: "/login/alerts", destination: "/alerts", permanent: false },
+    ];
+  },
   // Development only: lets a second local tab on 127.0.0.1 (a second signed-in
   // account, e.g. salesperson + approver) load the dev server's scripts.
   allowedDevOrigins: ["127.0.0.1"],
