@@ -11,6 +11,9 @@ import { AccountButtons, InviteForm } from "./account-forms";
 
 export const metadata: Metadata = { title: "Admin · Proposals" };
 
+// The testing-only failure switch is hidden for now (owner, 2027-01-01). It was off when hidden.
+const SHOW_FAILURE_SWITCH = false;
+
 function formatWhen(iso: string, timeZone: string) {
   return new Intl.DateTimeFormat("en-GB", {
     dateStyle: "medium",
@@ -183,6 +186,8 @@ async function AdminContent() {
         </div>
       </section>
 
+      {/* Failure switch: hidden for now (owner, 2027-01-01). Set SHOW_FAILURE_SWITCH to true to bring it back. */}
+      {SHOW_FAILURE_SWITCH ? (
       <section id="failure-switch">
         <h2 className="text-lg font-semibold text-zinc-900">Failure switch</h2>
         <p className="mt-1 text-sm text-zinc-600">
@@ -198,6 +203,7 @@ async function AdminContent() {
           />
         </div>
       </section>
+      ) : null}
 
       <section id="ai-cost">
         <h2 className="text-lg font-semibold text-zinc-900">AI cost</h2>

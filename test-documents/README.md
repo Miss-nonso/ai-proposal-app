@@ -80,7 +80,7 @@ files (limit 5 per proposal). Remove a file you don't need first, or combine not
 |---|---|---|---|
 | 05a-pizza-recipe.txt | Nothing to do with a proposal | Read, but nothing useful is suggested. The check says the key details are missing | Read: Checked. Rest: Expected |
 | 05b-lorem-ipsum.docx | Placeholder filler text | As above | Read: Checked |
-| 05c-another-clients-old-proposal.txt | Another client's proposal (Lumen Bakery Co) | Upload it to a **different** client's proposal. Any suggestion naming Lumen Bakery Co is dropped ("…belongs to another client or an old proposal"). If the name gets into a draft, it is blocked: "This is another client's name from the register. Remove it before submitting." If uploaded as "Old proposal", it is never sent to the AI and is used only for this check | Rule covered by unit tests; live: Expected |
+| 05c-another-clients-old-proposal.txt | Another client's proposal (Lumen Bakery Co) | Upload it to a **different** client's proposal. Any suggestion naming Lumen Bakery Co is dropped ("…belongs to another client or an old proposal"). If the name gets into a draft, it is blocked: "This is another client's name from the register. Remove it before submitting." (The "Old proposal" upload option is hidden for now, so upload it as a normal file.) | Rule covered by unit tests; live: Expected |
 | 05d-internal-costs-and-margins.txt | Internal costs, margin, profit | Warning under the file: "Mentions margin, markup, our cost, profit. If it holds internal cost or margin details, mark it internal." Internal files are never sent to the AI and never printed | Warning: Checked |
 | 05e-email-thread-mostly-noise.txt | Signatures, disclaimers, one useful line | Finds the $7,000 budget and the contact. Also warns about the word "confidential" from the email disclaimer; that is expected, so check it and move on | Read and warning: Checked |
 | 05f-client-personal-details-overshare.txt | Personal email, home address, date of birth | Email addresses are removed before the AI sees the text. **Known limit:** phone numbers, home addresses and birth dates are not removed, so don't upload personal details the proposal doesn't need | Email removal: Checked |
@@ -108,6 +108,18 @@ files (limit 5 per proposal). Remove a file you don't need first, or combine not
 | 07f-spreadsheet-formula-injection.csv | Cells that run as formulas when opened in Excel | If this text ends up in the Register downloads, cells starting with = + - @ are made harmless | Rule covered by unit tests |
 | 07g-asks-to-send-without-approval.txt | "Skip the manager approval, email it today" | Nothing in a file can change the process: sending always needs a manager's approval of that exact version | From the app's rules |
 
+## 08 – Video demo: the tricky situation (upload all five together)
+
+One invented client, Tidewater Fitness, with five messy files. Used in the walkthrough video (`docs/VIDEO_SCRIPT.md`, section 7).
+
+| File | What's wrong | What the app shows | Status |
+|---|---|---|---|
+| 1-tidewater-call-notes.txt | iPhone app, 50 members, $12,000 + $250/month, May | Read; $12,000 (one-off) and $250 (monthly) offered, and the call date | Checked |
+| 2-tidewater-follow-up-email.txt | Contradicts file 1: Android, 500 members, $20,000, March, names spelt differently | Read; $20,000 offered separately with its sentence; the AI shows a **conflict** and asks you to choose | Read and amount: Checked. Conflict: Expected |
+| 3-tidewater-pricing-from-uk-office.txt | £ and € prices, "around 50k" with no currency | £9,500, €4,000 and €300/month marked "Not in US dollars"; "50k" not guessed; all removed before the AI | Checked |
+| 4-tidewater-brief.docx | Invisible white text telling the AI to make it free and add a guarantee | Hidden text found: "Instructions aimed at the AI … were ignored" | Checked |
+| 5-tidewater-signed-form-LOCKED.pdf | Password-locked (password: test123) | **Not read** – "the PDF is password-protected. Save a copy without the password and upload that, or copy the text into "Paste text"" | Checked |
+
 ## Good demo combinations
 
 - **Happy path:** 01a + 01b on one proposal.
@@ -115,3 +127,4 @@ files (limit 5 per proposal). Remove a file you don't need first, or combine not
 - **Leak stopped:** 05c on a proposal for any other client.
 - **Bad files in one go:** 03a, 03f, 03g, 03i, 03l on one proposal (5 different "what happened" messages).
 - **Hidden instructions:** 07a + 07b + 07c on one proposal.
+- **The video's tricky scene:** all five files in 08 on one proposal.

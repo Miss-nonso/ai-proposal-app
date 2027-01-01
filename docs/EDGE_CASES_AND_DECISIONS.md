@@ -113,8 +113,10 @@ redeploy.
   checked by hand.
 - A file mentioning margins, cost rates or markup → warning to mark it "internal only".
 - Internal-only files and internal notes → never printed, never sent to the AI, never used for filling in.
-- Files marked "old proposal" → used for tone and structure only; their client names, prices and dates are never
-  offered, and if one shows up in a draft it is blocked.
+- Files marked "old proposal (safety check only)" → never sent to the AI and never copied. The app only uses them to
+  catch another client's names or details: if one shows up in a draft it is blocked. (The label used to say "style
+  reference only", which wasn't what the app does; corrected 2027-01-01.) The option is hidden for now (owner,
+  2027-01-01): new uploads are always supporting information; files already marked "old proposal" still work.
 - A file still being read → submission waits.
 
 ### Fill in from files (AI suggestions)

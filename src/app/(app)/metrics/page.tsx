@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { hasRole, requireRole } from "@/lib/auth";
 import { todayInTimeZone } from "@/lib/intake/dates";
@@ -188,7 +189,12 @@ async function Metrics({ searchParams }: { searchParams: Promise<Record<string, 
   );
 }
 
+// Hidden for now (owner, 2027-01-01): the page answers "not found" and the header link is commented out.
+// The data is still collected (time answers at submission), so turning it back on loses nothing.
+const METRICS_HIDDEN = true;
+
 export default function MetricsPage({ searchParams }: PageProps<"/metrics">) {
+  if (METRICS_HIDDEN) notFound();
   return (
     <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-zinc-100" aria-label="Loading metrics" />}>
       <Metrics searchParams={searchParams} />

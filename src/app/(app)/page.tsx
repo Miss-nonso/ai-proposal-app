@@ -409,9 +409,14 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
                       const age = ageInDays(r.createdAt, today);
                       const next = nextAction(r.status, r.outcome);
                       return (
-                        <tr key={r.id} className="border-b border-zinc-200 align-top last:border-b-0 even:bg-zinc-50/70 hover:bg-sky-50/60">
+                        // The reference is the row's one link; it stretches over the whole row, so a click anywhere opens the proposal.
+                        <tr key={r.id} className="relative cursor-pointer border-b border-zinc-200 align-top last:border-b-0 even:bg-zinc-50/70 hover:bg-sky-50/60">
                           <td className="whitespace-nowrap px-4 py-3">
-                            <Link href={`/proposals/${r.id}`} className="font-mono text-sm font-semibold text-zinc-900 underline-offset-2 hover:underline">
+                            <Link
+                              href={`/proposals/${r.id}`}
+                              aria-label={`${r.reference}${r.company ? `, ${r.company}` : ""}`}
+                              className="font-mono text-sm font-semibold text-zinc-900 underline-offset-2 after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none focus-visible:after:rounded-sm focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-sky-600"
+                            >
                               {r.reference}
                             </Link>
                             {r.isTest ? (
@@ -419,9 +424,9 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
                             ) : null}
                           </td>
                           <td className="max-w-[16rem] px-4 py-3">
-                            <Link href={`/proposals/${r.id}`} className="font-medium text-zinc-900 hover:underline">
+                            <span className="font-medium text-zinc-900">
                               {r.company || <span className="italic text-zinc-500">No client name yet</span>}
-                            </Link>
+                            </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-zinc-700">{r.ownerName}</td>
                           <td className="px-4 py-3">

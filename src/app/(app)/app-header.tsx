@@ -13,7 +13,8 @@ export async function AppHeader() {
     { href: "/", label: "Register", show: true },
     { href: "/approvals", label: "Approvals", show: hasRole(user, "manager") },
     { href: "/team", label: "Team", show: hasRole(user, "manager") },
-    { href: "/metrics", label: "Metrics", show: hasRole(user, "manager") },
+    // Metrics is hidden for now (owner, 2027-01-01). Restore this line and METRICS_HIDDEN in metrics/page.tsx to bring it back.
+    // { href: "/metrics", label: "Metrics", show: hasRole(user, "manager") },
     { href: "/admin/content", label: "Content", show: hasRole(user, "admin") },
     { href: "/admin", label: "Admin", show: hasRole(user, "admin") },
   ].filter((l) => l.show);

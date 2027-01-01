@@ -205,7 +205,7 @@ export function checkSectionText(text: string, ctx: CheckContext, corpusNorm: st
     const words = phrase.split(" ");
     if (words.every((w) => containsWord(corpusNorm, w))) continue;
     if (oldNorm.some((o) => containsWord(o, phrase))) {
-      add({ severity: "blocked", kind: "old_proposal", text: phrase, message: "Found in an old proposal but not in this client's intake. It may belong to another client." });
+      add({ severity: "blocked", kind: "old_proposal", text: phrase, message: "Found in an old proposal but not in this client's details. It may belong to another client: remove it before submitting." });
     } else if (!otherNames.some((n) => normalizeForMatch(n) === normalizeForMatch(phrase))) {
       add({ severity: "review", kind: "name", text: phrase, message: "Name or term not found in the details or files. Check it is right, then edit or remove it." });
     }

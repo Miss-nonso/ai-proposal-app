@@ -32,9 +32,13 @@ const STATUS: Record<AttachmentView["status"], { label: string; cls: string }> =
   not_read: { label: "Not read", cls: "bg-red-100 text-red-800" },
 };
 
+// "Old proposal (safety check only)" is hidden for now (owner, 2027-01-01): new uploads are always supporting
+// information. Files already marked as old proposals keep working and can be switched back. Set to true to restore.
+const SHOW_OLD_PROPOSAL = false;
+
 const PURPOSES: { value: AttachmentView["purpose"]; label: string }[] = [
   { value: "supporting", label: "Supporting information" },
-  { value: "old_proposal", label: "Old proposal (style reference only)" },
+  { value: "old_proposal", label: "Old proposal (safety check only)" },
   { value: "pasted", label: "Pasted text" },
 ];
 
@@ -229,6 +233,7 @@ export function AttachmentsPanel({
                   />
                   Internal only
                 </label>
+                {SHOW_OLD_PROPOSAL || a.purpose === "old_proposal" ? (
                 <select
                   value={a.purpose}
                   disabled={!canEdit || !!busy || a.purpose === "pasted"}
@@ -240,6 +245,7 @@ export function AttachmentsPanel({
                     <option key={p.value} value={p.value}>{p.label}</option>
                   ))}
                 </select>
+                ) : null}
               </div>
             </li>
           );
@@ -251,19 +257,26 @@ export function AttachmentsPanel({
           {remaining > 0 ? (
             <>
               <div className="flex flex-wrap items-center gap-3">
-                <select
-                  value={uploadPurpose}
-                  onChange={(e) => setUploadPurpose(e.target.value as "supporting" | "old_proposal")}
-                  className="rounded-md border border-zinc-300 px-2 py-1.5 text-sm"
-                  aria-label="Purpose of the next upload"
-                >
-                  <option value="supporting">Supporting information</option>
-                  <option value="old_proposal">Old proposal (style reference only)</option>
-                </select>
+                {SHOW_OLD_PROPOSAL ? (
+                  <select
+                    value={uploadPurpose}
+                    onChange={(e) => setUploadPurpose(e.target.value as "supporting" | "old_proposal")}
+                    className="rounded-md border border-zinc-300 px-2 py-1.5 text-sm"
+                    aria-label="Purpose of the next upload"
+                  >
+                    <option value="supporting">Supporting information</option>
+                    <option value="old_proposal">Old proposal (safety check only)</option>
+                  </select>
+                ) : null}
                 <label className={`cursor-pointer rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 ${busy ? "pointer-events-none opacity-50" : ""}`}>
                   Upload files
                   <input ref={fileInput} type="file" multiple accept={ACCEPT_ATTRIBUTE} className="sr-only" onChange={(e) => onFiles(e.target.files)} disabled={!!busy} />
                 </label>
+                <p className="basis-full text-xs text-zinc-500">
+                  {uploadPurpose === "old_proposal"
+                    ? "Old proposal: never sent to the AI and never copied. The app only uses it to stop another client’s names or details slipping into this proposal."
+                    : "Call notes, briefs and emails about this client. The AI reads them (without prices or email addresses) to fill in and write the proposal."}
+                </p>
                 <button type="button" onClick={() => setPasteOpen((o) => !o)} disabled={!!busy} className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 disabled:opacity-50">
                   Paste text
                 </button>
