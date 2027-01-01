@@ -27,7 +27,7 @@ export async function setUserAccess(_prev: ActionResult, formData: FormData): Pr
     isActive: formData.get("isActive") === "on",
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+    return { error: parsed.error.issues[0]?.message ?? "Something on this page was out of date or incomplete. Refresh the page and try again." };
   }
 
   // Reuse the client whose session was just confirmed.
@@ -118,7 +118,7 @@ export async function retryAlertEmail(alertId: string): Promise<RowActionResult>
   const current = await lookupCurrentUser();
   if (current.status !== "ok" || !hasRole(current.user, "admin")) return { ok: false, message: "Only an admin can send an alert email again." };
   const parsed = z.uuid().safeParse(alertId);
-  if (!parsed.success) return { ok: false, message: "Unknown alert." };
+  if (!parsed.success) return { ok: false, message: "This alert no longer exists. Refresh the Alerts page." };
   const { error } = await current.supabase.rpc("admin_retry_alert_email", { p_alert_id: parsed.data });
   if (error) {
     if (["42501", "PX409"].includes(error.code)) return { ok: false, message: error.message };

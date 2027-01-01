@@ -16,7 +16,7 @@ function refresh() {
 /** Anyone who can see the proposal asks an admin to remove it (logged; admins and the owner are alerted). */
 export async function requestRemoval(input: unknown): Promise<ActionOutcome> {
   const parsed = z.object({ proposalId: z.uuid(), reason }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid request." };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await signedIn("proposal.removal.request.auth");
   if (!s.ok) return s.r;
   const { error } = await s.c.supabase.rpc("request_proposal_removal", { p_proposal_id: parsed.data.proposalId, p_reason: parsed.data.reason });
@@ -28,7 +28,7 @@ export async function requestRemoval(input: unknown): Promise<ActionOutcome> {
 /** The person who asked withdraws their request. */
 export async function cancelRemovalRequest(input: unknown): Promise<ActionOutcome> {
   const parsed = z.object({ proposalId: z.uuid() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await signedIn("proposal.removal.cancel.auth");
   if (!s.ok) return s.r;
   const { error } = await s.c.supabase.rpc("cancel_proposal_removal_request", { p_proposal_id: parsed.data.proposalId });
@@ -40,7 +40,7 @@ export async function cancelRemovalRequest(input: unknown): Promise<ActionOutcom
 /** An admin approves (removes) or refuses (with a reason) a waiting request. */
 export async function decideRemoval(input: unknown): Promise<ActionOutcome> {
   const parsed = z.object({ proposalId: z.uuid(), approve: z.boolean(), note: z.string().trim().max(500, "The note is at most 500 characters.") }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid request." };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const d = parsed.data;
   if (!d.approve && d.note.length < 3) return { ok: false, message: "Give the reason for refusing (at least 3 characters)." };
   const s = await signedIn("proposal.removal.decide.auth");
@@ -57,7 +57,7 @@ export async function decideRemoval(input: unknown): Promise<ActionOutcome> {
 /** An admin removes a proposal directly, with a reason. */
 export async function removeProposal(input: unknown): Promise<ActionOutcome> {
   const parsed = z.object({ proposalId: z.uuid(), reason }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid request." };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await signedIn("proposal.removal.remove.auth");
   if (!s.ok) return s.r;
   if (!hasRole(s.c.user, "admin")) return { ok: false, message: "Only an admin can remove a proposal." };
@@ -70,7 +70,7 @@ export async function removeProposal(input: unknown): Promise<ActionOutcome> {
 /** An admin brings a removed proposal back within the 30 days. */
 export async function restoreProposal(input: unknown): Promise<ActionOutcome> {
   const parsed = z.object({ proposalId: z.uuid() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await signedIn("proposal.removal.restore.auth");
   if (!s.ok) return s.r;
   if (!hasRole(s.c.user, "admin")) return { ok: false, message: "Only an admin can restore a proposal." };

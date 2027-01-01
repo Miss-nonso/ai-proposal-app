@@ -44,13 +44,13 @@ export async function requestUpload(input: unknown): Promise<
   { ok: true; attachmentId: string; path: string; token: string; contentType: string } | Fail
 > {
   const parsed = requestSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid upload request." };
+  if (!parsed.success) return { ok: false, message: "This upload couldn’t be started. Refresh the page and try again." };
   const { proposalId, fileName, sizeBytes, purpose } = parsed.data;
 
   const mime = mimeForFileName(fileName);
   if (!mime) return { ok: false, message: describeRejectedType(fileName) };
-  if (sizeBytes === 0) return { ok: false, message: "The file is empty." };
-  if (sizeBytes > MAX_FILE_BYTES) return { ok: false, message: "Files must be 10 MB or smaller." };
+  if (sizeBytes === 0) return { ok: false, message: "The file is empty. Check you picked the right file." };
+  if (sizeBytes > MAX_FILE_BYTES) return { ok: false, message: "Files must be 10 MB or smaller. Upload a smaller copy, or only the pages that matter." };
 
   const current = await lookupCurrentUser();
   if (current.status !== "ok") return { ok: false, message: "You are signed out. Sign in again and retry." };
@@ -83,7 +83,7 @@ export async function requestUpload(input: unknown): Promise<
  * private storage, checks its real type and extracts the text.
  */
 export async function finalizeUpload(attachmentId: string): Promise<{ ok: true; status: string } | Fail> {
-  if (!z.uuid().safeParse(attachmentId).success) return { ok: false, message: "Invalid file." };
+  if (!z.uuid().safeParse(attachmentId).success) return { ok: false, message: "This file couldn’t be found. Refresh the page and try again." };
   const current = await lookupCurrentUser();
   if (current.status !== "ok") return { ok: false, message: "You are signed out. Sign in again and retry." };
 
@@ -94,10 +94,10 @@ export async function finalizeUpload(attachmentId: string): Promise<{ ok: true; 
     .eq("id", attachmentId)
     .maybeSingle();
   if (attErr) return fail(attErr, "attachment.finalize.lookup", current.user.id, "/proposals");
-  if (!att || !att.storage_path) return { ok: false, message: "File not found." };
+  if (!att || !att.storage_path) return { ok: false, message: "This file couldn’t be found. Refresh the page and try again." };
 
   const { data: canEdit } = await current.supabase.rpc("can_edit_proposal", { p_proposal_id: att.proposal_id });
-  if (canEdit !== true) return { ok: false, message: "You cannot change this proposal." };
+  if (canEdit !== true) return { ok: false, message: "You can’t change this proposal. Only its owner or a manager can, and only while it is a draft." };
   if (att.status !== "pending") return { ok: true, status: att.status };
 
   const service = createServiceClient();
@@ -146,10 +146,10 @@ const pastedSchema = z.object({
 
 export async function addPastedText(input: unknown): Promise<{ ok: true } | Fail> {
   const parsed = pastedSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input." };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const { proposalId, title, text } = parsed.data;
   const clean = text.replace(/\r\n?/g, "\n").trim();
-  if (!clean) return { ok: false, message: "The pasted text is empty." };
+  if (!clean) return { ok: false, message: "The pasted text is empty. Paste some text first." };
 
   const current = await lookupCurrentUser();
   if (current.status !== "ok") return { ok: false, message: "You are signed out. Sign in again and retry." };
@@ -192,7 +192,7 @@ const flagsSchema = z.object({
 
 export async function updateAttachmentFlags(input: unknown): Promise<{ ok: true } | Fail> {
   const parsed = flagsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid input." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const current = await lookupCurrentUser();
   if (current.status !== "ok") return { ok: false, message: "You are signed out. Sign in again and retry." };
   const { error } = await current.supabase.rpc("update_attachment_flags", {
@@ -209,7 +209,7 @@ export async function updateAttachmentFlags(input: unknown): Promise<{ ok: true 
 }
 
 export async function deleteAttachment(attachmentId: string): Promise<{ ok: true } | Fail> {
-  if (!z.uuid().safeParse(attachmentId).success) return { ok: false, message: "Invalid file." };
+  if (!z.uuid().safeParse(attachmentId).success) return { ok: false, message: "This file couldn’t be found. Refresh the page and try again." };
   const current = await lookupCurrentUser();
   if (current.status !== "ok") return { ok: false, message: "You are signed out. Sign in again and retry." };
   const { data: storagePath, error } = await current.supabase.rpc("delete_attachment", { p_attachment_id: attachmentId });

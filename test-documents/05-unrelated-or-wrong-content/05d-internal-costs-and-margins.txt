@@ -1,0 +1,6 @@
+INTERNAL - STRICTLY CONFIDENTIAL - do not send to client
+Client: Pinecrest Logistics (invented client)
+Our cost: $11,000 (two developers, contractor day rate $420)
+Target margin: 45%, markup on hosting 3x
+Minimum profit we accept: $4,000
+Suggested price to client: $20,000

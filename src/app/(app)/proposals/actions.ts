@@ -100,9 +100,9 @@ export async function saveIntake(input: unknown): Promise<SaveResult> {
 const idSchema = z.uuid();
 
 export async function archiveProposal(proposalId: string): Promise<{ ok: boolean; message?: string; reference?: string }> {
-  if (!idSchema.safeParse(proposalId).success) return { ok: false, message: "Invalid proposal." };
+  if (!idSchema.safeParse(proposalId).success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const current = await lookupCurrentUser();
-  if (current.status !== "ok") return { ok: false, message: "You are signed out." };
+  if (current.status !== "ok") return { ok: false, message: "You are signed out. Sign in again and retry." };
   const { error } = await current.supabase.rpc("archive_proposal", { p_proposal_id: proposalId });
   if (error) {
     if (error.code === "42501") return { ok: false, message: error.message };
@@ -133,7 +133,7 @@ const caseStudyChoiceSchema = z.object({
  */
 export async function setProposalCaseStudies(input: unknown): Promise<CaseStudyChoiceResult> {
   const parsed = caseStudyChoiceSchema.safeParse(input);
-  if (!parsed.success) return { status: "invalid", message: parsed.error.issues[0]?.message ?? "Invalid request." };
+  if (!parsed.success) return { status: "invalid", message: parsed.error.issues[0]?.message ?? "Something on this page was out of date or incomplete. Refresh the page and try again." };
   let session;
   try {
     session = await lookupSession();

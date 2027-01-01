@@ -1,0 +1,8 @@
+item,price,billing,note
+Website design,-2500,one-off,negative price
+Logo,0,one-off,free?
+App build,1000000000000,one-off,one trillion
+Hosting,"12,50",monthly,comma used as decimal point
+Consulting,1.234.567,one-off,dots used as thousands separators
+Discount,95%,one-off,ninety-five percent discount
+Support,$300/mo + $300 one-off,mixed,monthly and one-off in one cell

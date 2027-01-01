@@ -62,6 +62,16 @@ describe("code finders", () => {
     expect(a.find((x) => x.currency === "OTHER")?.cents).toBe(200_000);
   });
 
+  it("marks amounts written the way other countries write them as not US dollars", () => {
+    const fr = findAmounts("Budget : 9 000 € pour la création, 150 € par mois pour l'hébergement.");
+    expect(fr.map((x) => [x.currency, x.cents])).toEqual([["OTHER", 900_000], ["OTHER", 15_000]]);
+    expect(fr[1].billing).toBeNull(); // "par mois" isn't read as monthly: the salesperson decides
+    expect(findAmounts("预算：人民币 80,000 元，每月维护 2,000 元").map((x) => [x.currency, x.cents])).toEqual([["OTHER", 8_000_000], ["OTHER", 200_000]]);
+    // "14.000 USD" could be 14,000 or 14: ambiguous, so it isn't offered (the AI still never sees it).
+    expect(findAmounts("Presupuesto: 14.000 USD")).toEqual([]);
+    expect(findAmounts("الميزانية: 60,000 درهم").map((x) => x.cents)).toEqual([6_000_000]);
+  });
+
   it("converts 5k but says so, and skips ranges rather than guessing", () => {
     const [k] = findAmounts("They mentioned $5k for the first phase.");
     expect(k).toMatchObject({ cents: 500_000, scaled: true });

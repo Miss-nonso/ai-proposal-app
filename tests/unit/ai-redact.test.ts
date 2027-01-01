@@ -35,8 +35,23 @@ describe("scrubText", () => {
     ["5,000 dollars", "[amount removed]"],
     ["2 million naira", "[amount removed]"],
     ["write to ada@lumen.example now", "write to [email removed] now"],
+    // Amounts written the way other countries write them (found with the test documents, 2027-01-01).
+    ["Budget : 9 000 € pour la création, 150 € par mois", "Budget : [amount removed] pour la création, [amount removed] par mois"],
+    ["Presupuesto: 14.000 USD, más 300 USD al mes", "Presupuesto: [amount removed], más [amount removed] al mes"],
+    ["预算：人民币 80,000 元（一次性），每月维护 2,000 元", "预算：[amount removed] 元（一次性），每月维护 [amount removed]"],
+    ["الميزانية: 60,000 درهم إماراتي", "الميزانية: [amount removed] إماراتي"],
+    ["total 1.234.567,50 EUR", "total [amount removed]"],
+    ["AED 60,000 and 5,000 dirhams", "[amount removed] and [amount removed]"],
   ])("removes amounts and emails: %s", (input, expected) => {
     expect(scrubText(input)).toBe(expected);
+  });
+
+  it("removes numbers in a spreadsheet's money columns, and keeps the other columns", () => {
+    const csv = "item,price_usd,billing,qty\nWebsite design,4500,one-off,1\nHosting,\"12,50\",monthly,12\nApp,-2500,one-off,3";
+    expect(scrubText(csv)).toBe(
+      "item,price_usd,billing,qty\nWebsite design,[amount removed],one-off,1\nHosting,[amount removed],monthly,12\nApp,[amount removed],one-off,3",
+    );
+    expect(scrubText("name,shops\nFernleaf,2")).toBe("name,shops\nFernleaf,2");
   });
 
   it("keeps ordinary counts", () => {

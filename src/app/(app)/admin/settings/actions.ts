@@ -45,7 +45,7 @@ async function requireAdmin(): Promise<{ userId: string } | SettingsResult> {
     const reported = await reportError(err, { area: "settings.auth", path: "/admin/settings" });
     return { ok: false, message: "The service is unavailable. Try again shortly.", reference: reported.reference };
   }
-  if (current.status === "disabled") return { ok: false, message: "Your account is disabled." };
+  if (current.status === "disabled") return { ok: false, message: "Your account is disabled. Contact your administrator." };
   if (current.status !== "ok") return { ok: false, message: "You are signed out. Sign in again, then retry." };
   if (!hasRole(current.user, "admin")) return { ok: false, message: "Only an admin can change settings." };
   return { userId: current.user.id };
@@ -69,7 +69,7 @@ async function save(key: SettingKey, value: unknown, userId: string): Promise<Se
 /** Validates and saves one settings group (the database validates again and logs the change). */
 export async function saveSetting(input: unknown): Promise<SettingsResult> {
   const parsed = z.object({ key: z.enum(Object.keys(SCHEMAS) as [SettingKey, ...SettingKey[]]), value: z.unknown() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const admin = await requireAdmin();
   if (!("userId" in admin)) return admin;
 
@@ -95,7 +95,7 @@ export async function uploadLogo(formData: FormData): Promise<SettingsResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const isPng = bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   const isJpeg = bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  if (!isPng && !isJpeg) return { ok: false, message: "That file isn’t a PNG or JPEG image (SVG isn’t supported in the PDF yet)." };
+  if (!isPng && !isJpeg) return { ok: false, message: "That file isn’t a PNG or JPEG image (SVG isn’t supported in the PDF yet). Save the logo as PNG or JPEG and upload it again." };
 
   const path = `logo/${crypto.randomUUID()}.${isPng ? "png" : "jpg"}`;
   const { error: upErr } = await createServiceClient()
@@ -122,7 +122,7 @@ export async function saveTestMode(input: unknown): Promise<SettingsResult> {
       allowlist: z.array(z.string().trim().toLowerCase()).max(20, "At most 20 addresses."),
     })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid request." };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const list = parsed.data.allowlist.filter(Boolean);
   const bad = list.find((a) => !z.email().safeParse(a).success);
   if (bad) return { ok: false, message: `“${bad}” is not a valid email address.` };

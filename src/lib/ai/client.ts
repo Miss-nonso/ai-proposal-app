@@ -37,17 +37,17 @@ export type AiCallResult<T> = {
 } & ({ ok: true; data: T } | { ok: false; kind: AiErrorKind; detail: string });
 
 export const AI_ERROR_MESSAGES: Record<AiErrorKind, string> = {
-  not_configured: "The AI service is not configured on the server. Tell your administrator.",
-  timeout: "The AI took too long to answer. Nothing was changed; try again.",
-  rate_limited: "The AI service is busy (rate limit). Wait a minute and try again.",
-  overloaded: "The AI service is temporarily overloaded. Try again in a few minutes.",
-  network: "Couldn’t reach the AI service. Try again.",
-  auth: "The AI service rejected the server’s credentials. Tell your administrator.",
-  bad_request: "The AI service rejected the request. Tell your administrator.",
-  refusal: "The AI declined to write this. Check the intake and files for unusual content, then try again.",
-  max_tokens: "The AI’s answer was too long and was cut off. Try again, or shorten the intake or files.",
-  malformed: "The AI returned an answer in the wrong shape. Try again.",
-  unknown: "The AI request failed. Try again.",
+  not_configured: "The AI writing service isn’t set up yet. Nothing was changed. Ask your administrator to set it up.",
+  timeout: "The AI took too long to answer. Nothing was changed. Try again in a minute.",
+  rate_limited: "The AI service is busy right now. Nothing was changed. Wait a minute and try again.",
+  overloaded: "The AI service is overloaded at the moment. Nothing was changed. Try again in a few minutes.",
+  network: "Couldn’t reach the AI service. Nothing was changed. Check your internet connection and try again.",
+  auth: "The AI service refused the app’s access key. Nothing was changed. Tell your administrator.",
+  bad_request: "The AI service couldn’t handle this request. Nothing was changed. Tell your administrator, with the reference below.",
+  refusal: "The AI declined to write this. Check the details and files for anything unusual (for example content unrelated to the client), remove it, then try again.",
+  max_tokens: "The AI’s answer was too long and was cut off. Try again, or shorten the details or remove files that aren’t needed.",
+  malformed: "The AI’s answer couldn’t be used. Nothing was changed. Try again.",
+  unknown: "Something went wrong with the AI. Nothing was changed. Try again; if it keeps happening, tell your administrator with the reference below.",
 };
 
 let client: Anthropic | null = null;

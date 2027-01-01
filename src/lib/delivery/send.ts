@@ -39,7 +39,7 @@ const ALREADY: Record<string, string> = {
 export async function sendApprovedVersion(supabase: UserClient, userId: string, versionId: string, confirmedSha256: string): Promise<SendResult> {
   const cfg = smtpConfig();
   if (!cfg) {
-    return { ok: false, state: "refused", message: "Email isn’t set up yet (the SMTP settings are missing on the server). Nothing was sent." };
+    return { ok: false, state: "refused", message: "Email isn’t set up yet, so nothing was sent. Tell your administrator (the mail settings are missing on the server)." };
   }
 
   const { data, error } = await supabase.rpc("start_delivery", {

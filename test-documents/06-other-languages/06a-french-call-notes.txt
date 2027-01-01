@@ -1,0 +1,5 @@
+Notes d'appel - Boulangerie Saint-Clair (client fictif)
+Contact : Camille Dubois, gérante - camille@stclair.example
+Besoin : un site de commande en ligne avec retrait en boutique, et un programme de fidélité.
+Budget : 9 000 € pour la création, 150 € par mois pour l'hébergement.
+Début : février 2027. Mise en ligne : avril 2027.

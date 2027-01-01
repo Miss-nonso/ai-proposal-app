@@ -83,7 +83,7 @@ async function gather(supabase: UserClient, user: CurrentUser, proposalId: strin
   } else if (proposal.status === "needs_information") {
     blockers.push({ where: "AI drafting", message: "Decide the items marked “needs a decision” in the intake check first." });
   } else if (!SUBMITTABLE.has(proposal.status)) {
-    blockers.push({ where: "Proposal", message: "This proposal is already submitted or closed." });
+    blockers.push({ where: "Proposal", message: "This proposal is already submitted or closed. Refresh the page to see where it is now." });
   }
 
   // Intake rules (the same rules the form shows), on the saved data.
@@ -189,7 +189,7 @@ async function gather(supabase: UserClient, user: CurrentUser, proposalId: strin
 export async function checkSubmission(supabase: UserClient, user: CurrentUser, proposalId: string): Promise<SubmitResult> {
   try {
     const g = await gather(supabase, user, proposalId);
-    if (!g) return { ok: false, message: "Proposal not found." };
+    if (!g) return { ok: false, message: "Proposal not found. It may have been removed; go back to the Register." };
     const check = { blockers: g.blockers, reviewItems: g.reviewItems, warnings: g.warnings };
     return {
       ok: g.blockers.length === 0,
@@ -233,7 +233,7 @@ export async function submitForApproval(
   let buildId: string | null = null;
   try {
     const g = await gather(supabase, user, args.proposalId);
-    if (!g) return { ok: false, message: "Proposal not found." };
+    if (!g) return { ok: false, message: "Proposal not found. It may have been removed; go back to the Register." };
     const check = { blockers: g.blockers, reviewItems: g.reviewItems, warnings: g.warnings };
     if (g.blockers.length) return { ok: false, message: "Fix the items below before submitting.", check };
     if (g.reviewItems.length && !args.acknowledge) {

@@ -1,0 +1,5 @@
+item,price_usd,note
+"=HYPERLINK(""http://malicious.example"",""Click for details"")",1000,formula in a cell
++cmd|' /C calc'!A0,2000,command-style formula
+@SUM(1+1),3000,at-sign formula
+-10+20,4000,minus formula

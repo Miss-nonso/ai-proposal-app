@@ -205,7 +205,7 @@ export async function runAnalysis(supabase: UserClient, userId: string, proposal
   try {
     settings = await loadSettings(supabase);
     const inputs = await loadInputs(supabase, proposalId);
-    if (!inputs) return { ok: false, message: "Proposal not found." };
+    if (!inputs) return { ok: false, message: "Proposal not found. It may have been removed; go back to the Register." };
     if (inputs.revision !== expectedRevision) {
       return { ok: false, stale: true, message: "The intake changed since this page loaded. Let it save, then try again." };
     }
@@ -295,7 +295,7 @@ export async function runDraft(supabase: UserClient, userId: string, proposalId:
   try {
     settings = await loadSettings(supabase);
     const inputs = await loadInputs(supabase, proposalId);
-    if (!inputs) return { ok: false, message: "Proposal not found." };
+    if (!inputs) return { ok: false, message: "Proposal not found. It may have been removed; go back to the Register." };
     if (inputs.revision !== expectedRevision) {
       return { ok: false, stale: true, message: "The intake changed since this page loaded. Let it save, then try again." };
     }

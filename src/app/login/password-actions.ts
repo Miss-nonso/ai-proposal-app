@@ -74,7 +74,7 @@ const resetSchema = z.object({ token: z.string().max(100), password: z.string().
 /** Sets a new password from an emailed link. The link is used up here, not when the page is opened. */
 export async function resetPassword(_prev: PasswordFormState, formData: FormData): Promise<PasswordFormState> {
   const parsed = resetSchema.safeParse({ token: formData.get("token"), password: formData.get("password"), confirm: formData.get("confirm") });
-  if (!parsed.success) return { error: "Invalid request." };
+  if (!parsed.success) return { error: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const { token, password, confirm } = parsed.data;
   const hash = hashLinkToken(token);
   if (!hash) return { error: "This reset link isn’t valid. Ask for a new one." };

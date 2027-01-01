@@ -1,0 +1,4 @@
+<html><body><div class="nav">Home | About | Contact</div>
+<h1>Request&nbsp;for&nbsp;quote</h1><p>Client: <b>Summit Ridge Outdoor Gear</b> (invented client)</p>
+<p>We need&nbsp;a&nbsp;product&nbsp;finder quiz on our site.</p><p>Budget: $6,000</p>
+<script>trackVisitor()</script><footer>&copy; 2026 Cookie settings | Privacy</footer></body></html>

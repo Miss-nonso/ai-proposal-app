@@ -24,7 +24,7 @@ export async function runFill(supabase: UserClient, userId: string, proposalId: 
   try {
     settings = await loadSettings(supabase);
     const inputs = await loadInputs(supabase, proposalId);
-    if (!inputs) return { ok: false, message: "Proposal not found." };
+    if (!inputs) return { ok: false, message: "Proposal not found. It may have been removed; go back to the Register." };
     if (inputs.revision !== expectedRevision) {
       return { ok: false, stale: true, message: "The details changed since this page loaded. Let them save, then try again." };
     }

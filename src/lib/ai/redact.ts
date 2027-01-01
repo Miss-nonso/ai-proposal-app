@@ -18,22 +18,66 @@ export const TOTAL_FILE_CHAR_LIMIT = 50_000;
 export const AMOUNT_PLACEHOLDER = "[amount removed]";
 export const EMAIL_PLACEHOLDER = "[email removed]";
 
-const CURRENCY = String.raw`(?:US\$|USD|NGN|EUR|GBP|CAD|AUD|\$|₦|€|£)`;
-const NUMBER = String.raw`\d[\d,]*(?:\.\d+)?`;
+// Currency codes and words (need a word boundary) and symbols (don't: €, 元 and درهم aren't "word" characters).
+const CODES = String.raw`US\$|USD|NGN|EUR|GBP|CAD|AUD|AED|CNY|RMB|JPY|INR|ZAR|KES|GHS|CHF`;
+const PREFIX_SYMBOLS = String.raw`\$|₦|€|£|¥|₹|人民币`;
+const WORDS = String.raw`USD|NGN|EUR|GBP|CAD|AUD|AED|CNY|RMB|JPY|INR|ZAR|KES|GHS|CHF|dollars?|naira|euros?|pounds?|bucks|dirhams?|yuan|rupees?|cedis?|shillings?|rand`;
+const SUFFIX_SYMBOLS = String.raw`€|£|₦|¥|₹|元|円|درهم`;
+// 5,000 · 5000.50 · and the European / Asian ways of grouping thousands: 9 000 · 14.000 · 1.234.567,50
+const NUMBER = String.raw`(?:\d{1,3}(?:[ \u00a0\u202f.]\d{3})+(?:,\d+)?|\d[\d,]*(?:\.\d+)?)`;
 const SCALE = String.raw`(?:\s?(?:k|m|bn|mn|million|thousand|billion)\b)?`;
 const MONEY_PATTERNS = [
-  // $5,000 · USD 5000 · ₦2.5m · $ 40k
-  new RegExp(String.raw`${CURRENCY}\s?${NUMBER}${SCALE}`, "gi"),
-  // 5,000 USD · 40k dollars · 2 million naira
-  new RegExp(String.raw`\b${NUMBER}${SCALE}\s?(?:USD|NGN|EUR|GBP|dollars?|naira|euros?|pounds?|bucks)\b`, "gi"),
+  // $5,000 · USD 5000 · ₦2.5m · $ 40k · 人民币 80,000
+  new RegExp(String.raw`(?:${CODES}|${PREFIX_SYMBOLS})\s?${NUMBER}${SCALE}`, "gi"),
+  // 5,000 USD · 40k dollars · 2 million naira · 14.000 USD
+  new RegExp(String.raw`(?<![\d.,])${NUMBER}${SCALE}\s?(?:${WORDS})\b`, "gi"),
+  // 9 000 € · 150 € · 2,000 元 · 60,000 درهم
+  new RegExp(String.raw`(?<![\d.,])${NUMBER}${SCALE}\s?(?:${SUFFIX_SYMBOLS})`, "gi"),
   // 5k / 2.5m on their own (almost always money in sales notes)
   new RegExp(String.raw`\b\d+(?:\.\d+)?\s?(?:k|K|mn|bn)\b`, "g"),
 ];
+const PRICE_HEADER = /price|cost|amount|fee|budget|rate|total|usd|eur|gbp|ngn|value|\$|€|£|₦/i;
+const NUMERIC_CELL = /^[\s"]*[-+]?[$€£₦¥₹]?\s?[\d][\d\s.,]*(?:k|m)?\s?%?[\s"]*$/i;
+
+function splitCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (const ch of line) {
+    if (ch === '"') quoted = !quoted;
+    if (ch === "," && !quoted) {
+      cells.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  cells.push(cur);
+  return cells;
+}
+
+/**
+ * Spreadsheet-style text (CSV): numbers in a column whose heading looks like money ("price_usd", "Cost", "Fee")
+ * are amounts even without a currency sign, so they are removed too.
+ */
+function scrubPriceColumns(text: string): string {
+  const lines = text.split("\n");
+  const headerAt = lines.findIndex((l) => l.trim() !== "");
+  if (headerAt < 0 || !lines[headerAt].includes(",")) return text;
+  const money = splitCsvLine(lines[headerAt]).map((h, i) => (PRICE_HEADER.test(h) ? i : -1)).filter((i) => i >= 0);
+  if (money.length === 0) return text;
+  return lines
+    .map((line, n) => {
+      if (n <= headerAt || !line.includes(",")) return line;
+      const cells = splitCsvLine(line);
+      for (const i of money) if (cells[i] !== undefined && NUMERIC_CELL.test(cells[i])) cells[i] = AMOUNT_PLACEHOLDER;
+      return cells.join(",");
+    })
+    .join("\n");
+}
 const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
 
 /** Replaces money amounts and email addresses. Safe to run more than once. */
 export function scrubText(text: string): string {
-  let out = text.replace(EMAIL_PATTERN, EMAIL_PLACEHOLDER);
+  let out = scrubPriceColumns(text.replace(EMAIL_PATTERN, EMAIL_PLACEHOLDER));
   for (const re of MONEY_PATTERNS) out = out.replace(re, AMOUNT_PLACEHOLDER);
   // Remove control characters that could hide content (keep newlines and tabs).
   return out.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g, "");

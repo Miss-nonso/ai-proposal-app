@@ -80,11 +80,11 @@ export function AttachmentsPanel({
       return false;
     }
     if (file.size === 0) {
-      showError(`${file.name} is empty.`);
+      showError(`${file.name} is empty. Check you picked the right file.`);
       return false;
     }
     if (file.size > MAX_FILE_BYTES) {
-      showError(`${file.name} is larger than 10 MB.`);
+      showError(`${file.name} is larger than 10 MB. Upload a smaller copy, or only the pages that matter.`);
       return false;
     }
     setBusy(`Uploading ${file.name}…`);
@@ -118,7 +118,7 @@ export function AttachmentsPanel({
     setMessage(null);
     const list = Array.from(files);
     if (list.length > remaining) {
-      showError(`You can add ${remaining} more file${remaining === 1 ? "" : "s"} (limit ${MAX_ATTACHMENTS} per proposal).`);
+      showError(`You can add ${remaining} more file${remaining === 1 ? "" : "s"} (limit ${MAX_ATTACHMENTS} per proposal). Remove a file you don’t need first, or combine notes into one file.`);
     }
     try {
       for (const file of list.slice(0, Math.max(0, remaining))) {
@@ -205,7 +205,7 @@ export function AttachmentsPanel({
                     {a.page_count ? <span>{a.page_count} page{a.page_count === 1 ? "" : "s"}</span> : null}
                     {a.extracted_chars ? <span>{a.extracted_chars.toLocaleString("en-US")} characters read</span> : null}
                   </p>
-                  {a.status_reason ? <p className="mt-1 text-xs text-zinc-600">Note: {a.status_reason}.</p> : null}
+                  {a.status_reason ? <p className="mt-1 text-xs text-zinc-600">What happened: {a.status_reason}.</p> : null}
                   {a.sensitive_terms.length > 0 && !a.is_internal ? (
                     <p className="mt-1 text-xs text-amber-800">
                       Mentions {a.sensitive_terms.join(", ")}. If it holds internal cost or margin details, mark it internal.

@@ -55,7 +55,7 @@ const inviteSchema = z.object({
 /** Creates the login account with a temporary password, records the invite, and emails it. */
 export async function inviteUser(input: unknown): Promise<AccountActionResult> {
   const parsed = inviteSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input." };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const d = parsed.data;
   if (!isValidEmail(d.email)) return { ok: false, message: "Enter a valid email address." };
   const a = await adminOnly("accounts.invite.auth");
@@ -140,7 +140,7 @@ async function targetProfile(userId: string) {
 /** Issues a new temporary password to someone who hasn't signed in yet, and emails it. */
 export async function resendInvite(input: unknown): Promise<AccountActionResult> {
   const parsed = idSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const a = await adminOnly("accounts.resend.auth");
   if (!a.ok) return a.r;
 
@@ -196,7 +196,7 @@ export async function resendInvite(input: unknown): Promise<AccountActionResult>
 /** Emails a one-time reset link (30 minutes) to an active account. */
 export async function sendResetLink(input: unknown): Promise<AccountActionResult> {
   const parsed = idSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const a = await adminOnly("accounts.reset_admin.auth");
   if (!a.ok) return a.r;
 

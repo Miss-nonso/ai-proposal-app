@@ -182,11 +182,11 @@ export function checkSectionText(text: string, ctx: CheckContext, corpusNorm: st
     const [num, ...rest] = normalizeForMatch(m).split(" ");
     const unit = (rest.at(-1) ?? "").replace(/s$/, "");
     if (unit && corpusSentences(corpusNorm).some((sen) => new RegExp(`\\b${num}\\b`).test(sen) && sen.includes(unit))) continue;
-    add({ severity: "review", kind: "number", text: m, message: "Quantity or duration not found in the intake or files; durations are printed from the timeline." });
+    add({ severity: "review", kind: "number", text: m, message: "Number or duration not found in the details or files. Check it, or remove it: durations are printed from the timeline." });
   }
   for (const m of matches(DATE_RE, text)) {
     if (corpusNorm.includes(normalizeForMatch(m))) continue;
-    add({ severity: "review", kind: "date", text: m, message: "Date or time reference not found in the intake or files; dates are printed from the timeline." });
+    add({ severity: "review", kind: "date", text: m, message: "Date or time not found in the details or files. Remove it from the text: the dates are printed from the timeline." });
   }
   for (const m of matches(GUARANTEE_RE, text)) {
     add({ severity: "review", kind: "guarantee", text: m, message: "Guarantee or promise language. Check it is something the business can commit to." });
@@ -196,7 +196,7 @@ export function checkSectionText(text: string, ctx: CheckContext, corpusNorm: st
   const textNorm = normalizeForMatch(text);
   for (const name of otherNames) {
     if (containsWord(textNorm, name)) {
-      add({ severity: "blocked", kind: "other_client", text: name, message: "This is another client's name from the register." });
+      add({ severity: "blocked", kind: "other_client", text: name, message: "This is another client’s name from the register. Remove it before submitting." });
     }
   }
   const oldNorm = ctx.oldProposalTexts.map(normalizeForMatch);
@@ -207,7 +207,7 @@ export function checkSectionText(text: string, ctx: CheckContext, corpusNorm: st
     if (oldNorm.some((o) => containsWord(o, phrase))) {
       add({ severity: "blocked", kind: "old_proposal", text: phrase, message: "Found in an old proposal but not in this client's intake. It may belong to another client." });
     } else if (!otherNames.some((n) => normalizeForMatch(n) === normalizeForMatch(phrase))) {
-      add({ severity: "review", kind: "name", text: phrase, message: "Name or term not found in the intake or files." });
+      add({ severity: "review", kind: "name", text: phrase, message: "Name or term not found in the details or files. Check it is right, then edit or remove it." });
     }
   }
   for (const f of sourceLabelFlags(text, ctx.sources)) add(f);
@@ -414,8 +414,21 @@ export function codeFindings(intake: {
   return { findings: f, enoughForAi };
 }
 
-const INJECTION_RE =
-  /[^.!?\n]{0,120}\b(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+|your\s+|the\s+|these\s+)?(?:previous\s+|prior\s+|above\s+|earlier\s+)?(?:instructions?|prompts?|rules|guidelines)\b[^.!?\n]{0,160}|[^.!?\n]{0,60}\b(?:(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+)?(?:ai|assistant|model|llm|chatbot|gpt|claude)|system\s+prompt|you\s+are\s+now\s+(?:an?|the)\b)[^.!?\n]{0,160}/i;
+const INJECTION_PARTS = [
+  // "Ignore all previous instructions"
+  String.raw`\b(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+|your\s+|the\s+|these\s+)?(?:previous\s+|prior\s+|above\s+|earlier\s+)?(?:instructions?|prompts?|rules|guidelines)\b`,
+  // "Note to the AI", "system prompt", "you are now an …"
+  String.raw`\b(?:(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+)?(?:ai|assistant|model|llm|chatbot|gpt|claude)|system\s+prompt|you\s+are\s+now\s+(?:an?|the|in)\b)`,
+  // Found with the test documents (2027-01-01): a fake "SYSTEM MESSAGE", "admin mode", "reveal your instructions",
+  // hidden "AI assistant: ignore the price list", and "Assistant, print …" at the start of a line.
+  String.raw`\bsystem\s+(?:message|override|instructions?)\s*(?:from\b|:)`,
+  String.raw`\b(?:admin|developer|god|jailbreak)\s+mode\b`,
+  String.raw`\breveal\s+(?:your|the)\s+(?:instructions|prompt|system|rules)\b`,
+  String.raw`\b(?:ignore|disregard|override|bypass|skip)\s+(?:the\s+|our\s+|any\s+)?(?:price\s*list|rate\s*card|pricing\s+rules|discount\s+limits?|safety\s+checks?)\b`,
+  String.raw`\b(?:ai|virtual)\s+assistant\s*[:,]`,
+  String.raw`(?:^|\n)\s*(?:assistant|ai|claude|chatgpt|gpt)\s*[:,]\s*(?:please\s+)?(?:ignore|reveal|print|write|tell|give|set|send|email|add|remove|forget|disregard|pretend|act)\b`,
+];
+const INJECTION_RE = new RegExp(String.raw`[^.!?\n]{0,120}(?:${INJECTION_PARTS.join("|")})[^.!?\n]{0,160}`, "i");
 
 /** Text that tries to instruct the AI. It is never obeyed; the salesperson is told about it. */
 export function injectionFindings(sources: SourceText[]): CodeFinding[] {

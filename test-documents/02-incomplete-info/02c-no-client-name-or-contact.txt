@@ -1,0 +1,8 @@
+Notes from this morning's call
+
+The client runs a chain of gyms (not sure how many - maybe 5 or 6?).
+They want a members' app: class booking, membership cards on the phone, and push notifications.
+Budget: $25,000 one-off, then $900 per month for support.
+They want it live before summer.
+
+(I forgot to write down the company name and the person's name. Check the calendar invite.)

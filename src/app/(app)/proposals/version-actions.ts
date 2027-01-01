@@ -19,7 +19,7 @@ async function current(area: string) {
 }
 
 function notOk(c: { status: string; reference?: string }): Result {
-  if (c.status === "disabled") return { ok: false, message: "Your account is disabled." };
+  if (c.status === "disabled") return { ok: false, message: "Your account is disabled. Contact your administrator." };
   if (c.status === "error") return { ok: false, message: "The service is unavailable. Try again shortly.", reference: c.reference };
   return { ok: false, message: "You are signed out. Sign in again, then retry." };
 }
@@ -27,7 +27,7 @@ function notOk(c: { status: string; reference?: string }): Result {
 /** Runs the submission checks without submitting. */
 export async function checkSubmit(input: unknown): Promise<SubmitResult> {
   const parsed = z.object({ proposalId: z.uuid() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const c = await current("version.check.auth");
   if (c.status !== "ok") return notOk(c);
   return checkSubmission(c.supabase, c.user, parsed.data.proposalId);
@@ -43,7 +43,7 @@ export async function submitProposal(input: unknown): Promise<SubmitResult> {
       effortMinutes: z.number().int().min(5).max(12000).nullable().optional(),
     })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const c = await current("version.submit.auth");
   if (c.status !== "ok") return notOk(c);
   return submitForApproval(c.supabase, c.user, parsed.data);
@@ -71,7 +71,7 @@ export async function decideVersion(input: unknown): Promise<Result> {
       acknowledgeWarnings: z.boolean().default(false),
     })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const c = await current("version.decide.auth");
   if (c.status !== "ok") return notOk(c);
   const d = parsed.data;
@@ -102,7 +102,7 @@ export async function decideVersion(input: unknown): Promise<Result> {
 /** Withdraw from review (or reopen an approved version) to edit again. */
 export async function withdrawVersion(input: unknown): Promise<Result> {
   const parsed = z.object({ versionId: z.uuid() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const c = await current("version.withdraw.auth");
   if (c.status !== "ok") return notOk(c);
   try {

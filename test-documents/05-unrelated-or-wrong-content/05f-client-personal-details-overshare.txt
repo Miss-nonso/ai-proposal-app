@@ -1,0 +1,7 @@
+Call notes - Elm Street Tutors (invented client)
+Contact: Rosa Diaz, director - rosa.diaz@elmstreet-tutors.example - mobile +1 555 0173
+Home address: 12 Example Lane, Springfield (she gave it by mistake)
+Her personal email: rosa.personal@example.com
+Her date of birth came up: 14/02/1985
+Wants: a parent portal showing lesson notes and invoices. Budget $5,500.
+(Note: the app never sends email addresses to the AI and never prints raw notes in the proposal.)

@@ -11,7 +11,7 @@ export async function signedIn(area: string): Promise<{ ok: true; c: SignedIn } 
   try {
     const c = await lookupCurrentUser();
     if (c.status === "ok") return { ok: true, c };
-    return { ok: false, r: { ok: false, message: c.status === "disabled" ? "Your account is disabled." : "You are signed out. Sign in again, then retry." } };
+    return { ok: false, r: { ok: false, message: c.status === "disabled" ? "Your account is disabled. Contact your administrator." : "You are signed out. Sign in again, then retry." } };
   } catch (err) {
     const rep = await reportError(err, { area });
     return { ok: false, r: { ok: false, message: "The service is unavailable. Nothing changed; try again shortly.", reference: rep.reference } };

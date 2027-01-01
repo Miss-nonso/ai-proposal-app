@@ -31,7 +31,7 @@ export async function changePassword(_prev: ChangeState, formData: FormData): Pr
     return { error: "The service is unavailable. Nothing changed; try again shortly.", reference: rep.reference };
   }
   if (c.status === "signed_out") return { error: "You are signed out. Sign in again." };
-  if (c.status === "disabled") return { error: "Your account is disabled." };
+  if (c.status === "disabled") return { error: "Your account is disabled. Contact your administrator." };
   if (c.status === "password_change_required" && c.expired) {
     return { error: "Your temporary password has expired. Ask your administrator to send a new one." };
   }

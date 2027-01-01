@@ -9,7 +9,7 @@ export async function setOutcome(input: unknown): Promise<ActionOutcome> {
   const parsed = z
     .object({ proposalId: z.uuid(), outcome: z.string().max(20), reason: z.string().max(40), note: z.string().max(1000) })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request (the note is at most 1,000 characters)." };
+  if (!parsed.success) return { ok: false, message: "The note is too long: keep it under 1,000 characters, then save again." };
   const d = parsed.data;
   const problem = outcomeProblem(d);
   if (problem) return { ok: false, message: problem };

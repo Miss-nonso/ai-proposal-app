@@ -16,7 +16,7 @@ async function requireAdmin() {
     const reported = await reportError(err, { area: "content.auth", path: "/admin/content" });
     return { error: { ok: false, message: "The service is unavailable. Try again shortly.", reference: reported.reference } as ContentResult };
   }
-  if (current.status === "disabled") return { error: { ok: false, message: "Your account is disabled." } as ContentResult };
+  if (current.status === "disabled") return { error: { ok: false, message: "Your account is disabled. Contact your administrator." } as ContentResult };
   if (current.status !== "ok") return { error: { ok: false, message: "You are signed out. Sign in again, then retry." } as ContentResult };
   if (!hasRole(current.user, "admin")) return { error: { ok: false, message: "Only an admin can change the content library." } as ContentResult };
   return { supabase: current.supabase, userId: current.user.id };
@@ -38,7 +38,7 @@ const saveInput = z.object({
 /** Adds or changes a case study (the database checks again, records the history and logs it). */
 export async function saveCaseStudy(input: unknown): Promise<ContentResult> {
   const parsed = saveInput.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const value = caseStudySchema.safeParse(parsed.data.value);
   if (!value.success) {
     const fieldErrors: Record<string, string> = {};
@@ -73,7 +73,7 @@ export async function saveCaseStudy(input: unknown): Promise<ContentResult> {
 /** Retires or restores a case study. */
 export async function setCaseStudyArchived(input: unknown): Promise<ContentResult> {
   const parsed = z.object({ id: z.uuid(), archived: z.boolean() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const admin = await requireAdmin();
   if ("error" in admin) return admin.error!;
   const { error } = await admin.supabase.rpc("admin_set_case_study_archived", { p_id: parsed.data.id, p_archived: parsed.data.archived });

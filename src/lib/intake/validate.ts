@@ -152,13 +152,13 @@ export function validateIntake(intake: Intake, items: LineItem[], ctx: Validatio
       return;
     }
     if (it.description.trim() === "") {
-      add({ id: `line.${i}.description`, severity: "blocking", field: `line_items.${i}`, message: `${label} has no description.` });
+      add({ id: `line.${i}.description`, severity: "blocking", field: `line_items.${i}`, message: `${label} has no description. Add one, or remove the line.` });
     }
     if (it.quantity_centi === null) {
-      add({ id: `line.${i}.quantity`, severity: "blocking", field: `line_items.${i}`, message: `${label} has no quantity.` });
+      add({ id: `line.${i}.quantity`, severity: "blocking", field: `line_items.${i}`, message: `${label} has no quantity. Enter how many, or remove the line.` });
     }
     if (it.unit_price_cents === null) {
-      add({ id: `line.${i}.price`, severity: "blocking", field: `line_items.${i}`, message: `${label} has no price.` });
+      add({ id: `line.${i}.price`, severity: "blocking", field: `line_items.${i}`, message: `${label} has no price. Enter the price, or remove the line.` });
     } else if (it.unit_price_cents === 0) {
       add({
         id: `line.${i}.zero`,
@@ -179,11 +179,11 @@ export function validateIntake(intake: Intake, items: LineItem[], ctx: Validatio
     }
     if (isRange && it.kind === "item") {
       if (it.unit_price_max_cents === null) {
-        add({ id: `line.${i}.range_max`, severity: "blocking", field: `line_items.${i}`, message: `${label} needs a high amount for the price range.` });
+        add({ id: `line.${i}.range_max`, severity: "blocking", field: `line_items.${i}`, message: `${label} needs a high amount for the price range. Enter it, or change the line to a fixed price.` });
       } else if (it.unit_price_cents !== null && it.unit_price_max_cents < it.unit_price_cents) {
-        add({ id: `line.${i}.range_order`, severity: "blocking", field: `line_items.${i}`, message: `${label}: the high amount is lower than the low amount.` });
+        add({ id: `line.${i}.range_order`, severity: "blocking", field: `line_items.${i}`, message: `${label}: the high amount is lower than the low amount. Swap or correct them.` });
       } else if (it.unit_price_cents !== null && it.unit_price_max_cents === it.unit_price_cents) {
-        add({ id: `line.${i}.range_equal`, severity: "warning", field: `line_items.${i}`, message: `${label}: low and high amounts are the same.` });
+        add({ id: `line.${i}.range_equal`, severity: "warning", field: `line_items.${i}`, message: `${label}: low and high amounts are the same. Use a fixed price instead, or correct one of them.` });
       }
     }
   });
@@ -195,14 +195,14 @@ export function validateIntake(intake: Intake, items: LineItem[], ctx: Validatio
         id: `discount.orphan.${t.billing}`,
         severity: "blocking",
         field: "line_items",
-        message: `There is a ${BILLING_LABELS[t.billing].toLowerCase()} discount but no ${BILLING_LABELS[t.billing].toLowerCase()} items to apply it to.`,
+        message: `There is a ${BILLING_LABELS[t.billing].toLowerCase()} discount but no ${BILLING_LABELS[t.billing].toLowerCase()} items to apply it to. Add those items, or remove the discount.`,
       });
     } else if (t.discountExceedsSubtotal) {
       add({
         id: `discount.exceeds.${t.billing}`,
         severity: "blocking",
         field: "line_items",
-        message: `The ${BILLING_LABELS[t.billing].toLowerCase()} discount is larger than the ${BILLING_LABELS[t.billing].toLowerCase()} subtotal.`,
+        message: `The ${BILLING_LABELS[t.billing].toLowerCase()} discount is larger than the ${BILLING_LABELS[t.billing].toLowerCase()} subtotal. Lower the discount.`,
       });
     }
   }
@@ -238,10 +238,10 @@ export function validateIntake(intake: Intake, items: LineItem[], ctx: Validatio
       });
     }
     if (intake.payment_terms === "monthly_in_advance" && !billingTypes.has("monthly")) {
-      add({ id: "payment_terms.monthly_conflict", severity: "warning", field: "payment_terms", message: "Payment terms are monthly, but there are no monthly items." });
+      add({ id: "payment_terms.monthly_conflict", severity: "warning", field: "payment_terms", message: "Payment terms are monthly, but there are no monthly items. Change the payment terms, or add a monthly item." });
     }
     if (intake.payment_terms === "milestones" && !billingTypes.has("milestone")) {
-      add({ id: "payment_terms.milestone_conflict", severity: "warning", field: "payment_terms", message: "Payment terms are by milestone, but no items are billed per milestone." });
+      add({ id: "payment_terms.milestone_conflict", severity: "warning", field: "payment_terms", message: "Payment terms are by milestone, but no items are billed per milestone. Change the payment terms, or set the items’ billing to “per milestone”." });
     }
   }
   if (intake.validity_days === null) {
@@ -286,7 +286,7 @@ export function validateIntake(intake: Intake, items: LineItem[], ctx: Validatio
   // ---------------------------------------------------------------- attachments
   for (const a of ctx.attachments) {
     if (a.status === "pending") {
-      add({ id: `att.${a.id}.pending`, severity: "blocking", field: "attachments", message: `${a.file_name} is still being checked.` });
+      add({ id: `att.${a.id}.pending`, severity: "blocking", field: "attachments", message: `${a.file_name} is still being checked. Wait a moment, then refresh the page.` });
     } else if (a.status === "not_read") {
       add({
         id: `att.${a.id}.not_read`,
@@ -301,7 +301,7 @@ export function validateIntake(intake: Intake, items: LineItem[], ctx: Validatio
         id: `att.${a.id}.visual`,
         severity: "warning",
         field: "attachments",
-        message: `${a.file_name} has no text layer (likely scanned). It can be read visually, but facts from it must be checked by hand.`,
+        message: `${a.file_name} has no readable text (probably a scan), so nothing from it is used. Copy the key points into “Paste text” on the Files step.`,
       });
     }
     if (a.sensitive_terms.length > 0 && !a.is_internal) {

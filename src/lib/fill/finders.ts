@@ -59,11 +59,16 @@ export function findEmails(text: string): FoundEmail[] {
 // ---------------------------------------------------------------- amounts
 
 const USD_PREFIX = String.raw`(?:US\$|USD\s?|\$)`;
-const OTHER_PREFIX = String.raw`(?:NGN\s?|EUR\s?|GBP\s?|CAD\s?|AUD\s?|₦|€|£)`;
+const OTHER_PREFIX = String.raw`(?:NGN\s?|EUR\s?|GBP\s?|CAD\s?|AUD\s?|AED\s?|CNY\s?|RMB\s?|JPY\s?|INR\s?|₦|€|£|¥|₹|人民币\s?)`;
 const NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?`;
+// Thousands grouped with spaces or dots, as in much of Europe: 9 000 · 14.000 · 1.234,50
+const GROUPED = String.raw`\d{1,3}(?:[ \u00a0\u202f.]\d{3})+(?:,\d{1,2})?`;
 const SCALE = String.raw`(?:\s?(k|m|million|thousand)\b)?`;
 const AMOUNT_RE = new RegExp(
-  String.raw`(${USD_PREFIX}|${OTHER_PREFIX})\s?(${NUM})${SCALE}|\b(${NUM})${SCALE}\s?(USD|dollars?|NGN|naira|EUR|euros?|GBP|pounds?)\b`,
+  String.raw`(${USD_PREFIX}|${OTHER_PREFIX})\s?(${NUM})${SCALE}` +
+    String.raw`|\b(${NUM})${SCALE}\s?(USD|dollars?|NGN|naira|EUR|euros?|GBP|pounds?|AED|dirhams?|CNY|RMB|yuan)\b` +
+    // Symbol after the number (9 000 €, 150 €, 2,000 元, 60,000 درهم): never US dollars.
+    String.raw`|(?<![\d.,])(${GROUPED}|${NUM})\s?(€|£|₦|¥|₹|元|円|درهم)`,
   "gi",
 );
 const MONTHLY_RE = /\b(?:per|a|each|every|\/)\s?(?:month|mo)\b|\bmonthly\b|\/\s?mo(?:nth)?\b|\bretainer\b|\bsubscription\b|\bp\/?m\b/i;
@@ -71,7 +76,9 @@ const ONE_OFF_RE = /\bone[- ]?(?:off|time)\b|\bonce\b|\bupfront\b|\bfixed (?:fee
 const RANGE_AFTER_RE = /^\s*(?:-|–|—|to)\s*(?:US\$|USD|\$)?\s?\d/i;
 
 function toCents(num: string, scale: string | undefined): number | null {
-  const n = Number(num.replace(/,/g, ""));
+  // "9 000", "14.000" and "1.234,50" (grouped thousands) become 9000, 14000 and 1234.50.
+  const plain = new RegExp(`^(?:${GROUPED})$`).test(num) ? num.replace(/[ \u00a0\u202f.]/g, "").replace(",", ".") : num.replace(/,/g, "");
+  const n = Number(plain);
   if (!Number.isFinite(n)) return null;
   const s = (scale ?? "").toLowerCase();
   const mult = s === "k" || s === "thousand" ? 1_000 : s === "m" || s === "million" ? 1_000_000 : 1;
@@ -84,10 +91,10 @@ export function findAmounts(text: string): FoundAmount[] {
   const seen = new Set<string>();
   const all = [...text.matchAll(AMOUNT_RE)];
   for (const [idx, m] of all.entries()) {
-    const [whole, prefix, num1, scale1, num2, scale2, suffix] = m;
-    const num = num1 ?? num2;
+    const [whole, prefix, num1, scale1, num2, scale2, suffix, num3, symbolAfter] = m;
+    const num = num1 ?? num2 ?? num3;
     const scale = scale1 ?? scale2;
-    const unit = (prefix ?? suffix ?? "").trim().toLowerCase();
+    const unit = (prefix ?? suffix ?? symbolAfter ?? "").trim().toLowerCase();
     const currency: FoundAmount["currency"] = /^(?:us\$|usd|\$|dollars?)$/.test(unit) ? "USD" : "OTHER";
     // A bare year or count after "$" is unlikely; a range ("$4,000 - $6,000") is ambiguous: skip both ends.
     const after = text.slice(m.index! + whole.length, m.index! + whole.length + 12);

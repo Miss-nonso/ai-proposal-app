@@ -66,7 +66,7 @@ export async function saveSectionEdit(
     const parsed = textToBlocks(args.text);
     if (parsed.problems.length) return { ok: false, message: parsed.problems.join(" ") };
     const inputs = await loadInputs(supabase, args.proposalId);
-    if (!inputs) return { ok: false, message: "Proposal not found." };
+    if (!inputs) return { ok: false, message: "Proposal not found. It may have been removed; go back to the Register." };
 
     const flags = await checkEdited(args.proposalId, inputs, parsed.blocks);
     if (parsed.changed) {
@@ -105,7 +105,7 @@ export async function regenerateSection(
   try {
     const settings = await loadSettings(supabase);
     const inputs = await loadInputs(supabase, args.proposalId);
-    if (!inputs) return { ok: false, message: "Proposal not found." };
+    if (!inputs) return { ok: false, message: "Proposal not found. It may have been removed; go back to the Register." };
     if (inputs.revision !== args.intakeRevision) {
       return { ok: false, stale: true, message: "The intake changed since this page loaded. Let it save, then try again." };
     }
@@ -242,7 +242,7 @@ export async function confirmSectionCurrent(
 ): Promise<AiActionResult> {
   try {
     const inputs = await loadInputs(supabase, args.proposalId);
-    if (!inputs) return { ok: false, message: "Proposal not found." };
+    if (!inputs) return { ok: false, message: "Proposal not found. It may have been removed; go back to the Register." };
     const { error } = await supabase.rpc("confirm_section_current", {
       p_draft_id: args.draftId,
       p_key: args.key,

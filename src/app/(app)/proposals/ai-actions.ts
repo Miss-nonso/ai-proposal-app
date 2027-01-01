@@ -22,7 +22,7 @@ async function session(area: string) {
 /** Checks the intake: code checks always, plus one Claude call when there is enough to review. */
 export async function analyseIntake(input: unknown): Promise<AiActionResult> {
   const parsed = runInput.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await session("ai.analysis.auth");
   if (s === undefined) return { ok: false, message: "The service is unavailable. Try again shortly." };
   if (!s) return SIGNED_OUT;
@@ -32,7 +32,7 @@ export async function analyseIntake(input: unknown): Promise<AiActionResult> {
 /** Writes a new draft. The previous draft is kept. */
 export async function generateDraft(input: unknown): Promise<AiActionResult> {
   const parsed = runInput.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await session("ai.draft.auth");
   if (s === undefined) return { ok: false, message: "The service is unavailable. Try again shortly." };
   if (!s) return SIGNED_OUT;
@@ -49,7 +49,7 @@ const decideInput = z.object({
 /** Records the salesperson's decision on one finding (logged in the database). */
 export async function decideFinding(input: unknown): Promise<AiActionResult> {
   const parsed = decideInput.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await session("ai.decision.auth");
   if (s === undefined) return { ok: false, message: "The service is unavailable. Try again shortly." };
   if (!s) return SIGNED_OUT;
@@ -72,7 +72,7 @@ export async function decideFinding(input: unknown): Promise<AiActionResult> {
 /** Suggests intake values from the client-facing files. Nothing is applied until the salesperson accepts it. */
 export async function fillFromFiles(input: unknown): Promise<AiActionResult> {
   const parsed = runInput.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await session("ai.fill.auth");
   if (s === undefined) return { ok: false, message: "The service is unavailable. Try again shortly." };
   if (!s) return SIGNED_OUT;
@@ -89,7 +89,7 @@ const fillDecisionInput = z.object({
 /** Records that the salesperson used or dismissed one suggestion (logged in the database, before it is applied). */
 export async function decideFillSuggestion(input: unknown): Promise<AiActionResult> {
   const parsed = fillDecisionInput.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await session("ai.fill_decision.auth");
   if (s === undefined) return { ok: false, message: "The service is unavailable. Try again shortly." };
   if (!s) return SIGNED_OUT;

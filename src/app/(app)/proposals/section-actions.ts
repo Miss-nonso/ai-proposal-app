@@ -32,7 +32,7 @@ async function withSession<T extends z.ZodRawShape>(
   run: (s: NonNullable<Awaited<ReturnType<typeof lookupSession>>>, data: z.infer<z.ZodObject<T>>) => Promise<AiActionResult>,
 ): Promise<AiActionResult> {
   const parsed = z.object(shape).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await session(area);
   if (s === undefined) return { ok: false, message: "The service is unavailable. Try again shortly." };
   if (!s) return SIGNED_OUT;

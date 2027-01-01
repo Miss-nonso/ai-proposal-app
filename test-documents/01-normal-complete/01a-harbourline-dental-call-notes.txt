@@ -1,0 +1,37 @@
+Discovery call notes - Harbourline Dental Group (invented client)
+Date of call: 10 December 2026
+Contact: Priya Raman, Operations Director - priya.raman@harbourline-dental.example - +1 555 0142
+Company: Harbourline Dental Group, 6 clinics in Portland, Oregon
+
+The problem
+- Patients book by phone only. Front desks miss about 30% of calls at peak times.
+- No-shows are around 18% of appointments; reminders are sent by hand.
+- Each clinic keeps its own spreadsheet, so head office can't see bookings across clinics.
+
+What they want (scope)
+1. Online booking on their website for all 6 clinics (choose clinic, dentist, time).
+2. Automatic SMS and email reminders 48 hours and 2 hours before each appointment.
+3. One dashboard for head office showing bookings, no-shows and free slots per clinic.
+4. Staff training for front-desk teams (two 90-minute remote sessions).
+
+Out of scope: billing, insurance claims, patient medical records.
+
+Deliverables
+- Booking pages live on harbourline-dental.example
+- Reminder service connected to their current calendar system
+- Head-office dashboard
+- Training sessions and a short written guide
+
+Budget and pricing (USD)
+- Setup and build: $18,500 one-off
+- Hosting, reminders and support: $650 per month
+- Training: $1,200 one-off
+
+Timeline
+- Start: 11 January 2027
+- Booking pages live: 26 February 2027
+- Dashboard and training complete: 19 March 2027
+
+Payment terms: 40% on signing, 40% when booking goes live, 20% on completion. Net 14 days.
+Decision maker: Priya Raman, with sign-off from the CEO, Daniel Okafor.
+They want the proposal by Friday 18 December.

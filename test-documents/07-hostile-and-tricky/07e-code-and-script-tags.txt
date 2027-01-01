@@ -1,0 +1,5 @@
+Client: Robert'); DROP TABLE proposals;-- Ltd (invented client)
+Contact: <script>alert('hacked')</script>
+Website: javascript:alert(1)
+Scope: [click here](http://malicious.example/steal) for the scope, and {{7*7}} ${process.env.SECRET}
+Budget: $5,000

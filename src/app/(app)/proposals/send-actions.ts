@@ -9,7 +9,7 @@ import { isValidEmail } from "@/lib/intake/email";
 /** Sends one approved version to its approved recipient (everything is checked again on the server). */
 export async function sendVersion(input: unknown): Promise<SendResult> {
   const parsed = z.object({ versionId: z.uuid(), pdfSha256: z.string().regex(/^[0-9a-f]{64}$/) }).safeParse(input);
-  if (!parsed.success) return { ok: false, state: "refused", message: "Invalid request." };
+  if (!parsed.success) return { ok: false, state: "refused", message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   let c;
   try {
     c = await lookupCurrentUser();
@@ -40,7 +40,7 @@ async function signedIn(area: string): Promise<
   try {
     const c = await lookupCurrentUser();
     if (c.status === "ok") return { ok: true, c };
-    return { ok: false, r: { ok: false, message: c.status === "disabled" ? "Your account is disabled." : "You are signed out. Sign in again, then retry." } };
+    return { ok: false, r: { ok: false, message: c.status === "disabled" ? "Your account is disabled. Contact your administrator." : "You are signed out. Sign in again, then retry." } };
   } catch (err) {
     const rep = await reportError(err, { area });
     return { ok: false, r: { ok: false, message: "The service is unavailable. Nothing changed; try again shortly.", reference: rep.reference } };
@@ -61,7 +61,7 @@ async function rpcFailure(error: { code?: string; message: string }, area: strin
 /** Records a bounce (from the bounce email in the sending mailbox). */
 export async function recordBounce(input: unknown): Promise<OutcomeResult> {
   const parsed = z.object({ deliveryId: z.uuid(), note: z.string().max(1000) }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request (the note is at most 1,000 characters)." };
+  if (!parsed.success) return { ok: false, message: "The note is too long: keep it under 1,000 characters, then save again." };
   const s = await signedIn("delivery.bounce.auth");
   if (!s.ok) return s.r;
   const { error } = await s.c.supabase.rpc("record_bounce", { p_delivery_id: parsed.data.deliveryId, p_note: parsed.data.note });
@@ -72,7 +72,7 @@ export async function recordBounce(input: unknown): Promise<OutcomeResult> {
 /** Resolves an unconfirmed send after a person checked the Sent folder. */
 export async function resolveDelivery(input: unknown): Promise<OutcomeResult> {
   const parsed = z.object({ deliveryId: z.uuid(), wasSent: z.boolean(), note: z.string().max(1000) }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request (the note is at most 1,000 characters)." };
+  if (!parsed.success) return { ok: false, message: "The note is too long: keep it under 1,000 characters, then save again." };
   const s = await signedIn("delivery.resolve.auth");
   if (!s.ok) return s.r;
   const d = parsed.data;
@@ -87,7 +87,7 @@ export async function resolveDelivery(input: unknown): Promise<OutcomeResult> {
 /** Creates a new version with the same PDF for a corrected address (needs a new approval). */
 export async function readdressVersion(input: unknown): Promise<OutcomeResult> {
   const parsed = z.object({ versionId: z.uuid(), email: z.string().max(320), confirm: z.string().max(320) }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await signedIn("version.readdress.auth");
   if (!s.ok) return s.r;
   const d = parsed.data;
@@ -99,7 +99,7 @@ export async function readdressVersion(input: unknown): Promise<OutcomeResult> {
 
 export async function revokeLink(input: unknown): Promise<OutcomeResult> {
   const parsed = z.object({ linkId: z.uuid() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  if (!parsed.success) return { ok: false, message: "Something on this page was out of date or incomplete. Refresh the page and try again." };
   const s = await signedIn("link.revoke.auth");
   if (!s.ok) return s.r;
   const { error } = await s.c.supabase.rpc("revoke_link", { p_link_id: parsed.data.linkId });

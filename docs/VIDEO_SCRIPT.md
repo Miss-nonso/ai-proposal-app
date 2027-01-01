@@ -52,7 +52,7 @@ That caused four problems:
 
 **SHOW:** the Register page.
 
-**SAY:** "The app gives every salesperson the same four steps — Start, Details, Draft, Review. The AI does the slow
+**SAY:** "The app gives every salesperson the same four steps — Files, Details, Draft, Review and send. The AI does the slow
 writing. The app does the careful parts: prices, totals, dates and terms. A manager approves before anything is sent.
 And every proposal, with its status, amount, owner and next step, sits on this one Register."
 
@@ -71,7 +71,7 @@ And every proposal, with its status, amount, owner and next step, sits on this o
 
 ## 6. Walkthrough of the solution (4:10–7:40)
 
-**Start (salesperson).** **SHOW:** Register → New proposal.
+**Files (salesperson).** **SHOW:** Register → New proposal.
 **SAY:** "I start a new proposal and drop in the call notes." Upload the notes file. Click *Fill in from your files*.
 "The app suggests the client, the scope and the deliverables. I accept what's right and fix what isn't."
 
